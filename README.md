@@ -53,6 +53,8 @@ success that never happened.
 `demo/seed.py` builds staging and production with one difference of each kind.
 [`docs/evidence/live-run.txt`](docs/evidence/live-run.txt) §1 shows the real output:
 
+![driftsmith diff output: five differences and one ignored](docs/img/diff.svg)
+
 | Feature | Planted difference | `driftsmith diff` reports |
 | --- | --- | --- |
 | `new_checkout` | enabled on vs off | `enabled  changed  off → on` |
@@ -69,7 +71,21 @@ without the order changing are not reported as drift
 ### Promote: plan, refuse, apply, verify, roll back
 
 The same evidence file, §2–5. Each run seeds a fresh org, so the steps are independent of
-earlier runs:
+earlier runs.
+
+**1. Choose what to promote.** Untick rows, and only the ticked ones go into the plan:
+
+![driftsmith plan -i: checkbox list with two rows unticked](docs/img/interactive.svg)
+
+**2. If production changes after review, nothing is written:**
+
+![driftsmith apply refusing a stale plan](docs/img/refused.svg)
+
+**3. Re-plan and apply. Success is reported only after reading production back:**
+
+![driftsmith apply: five features applied, VERIFIED, then no drift](docs/img/verified.svg)
+
+Every step:
 
 | Step | Result |
 | --- | --- |

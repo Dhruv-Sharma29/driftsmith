@@ -81,3 +81,9 @@ For CI, copy [docs/examples/drift-check.yml](docs/examples/drift-check.yml).
 | `bootstrap.py`: `.env exists` | It's already bootstrapped; just run `seed.py` |
 | `project 'Shop' not found` | `.env` points at an org without it. Run `seed.py`, which repoints `.env` |
 | `HTTP 403` creating projects | The self-hosted free plan allows 1 project per org; `seed.py` already handles this |
+
+## 8. Regenerate the README images
+
+```bash
+bash demo/screenshots.sh     # real output from the live instance -> docs/img/*.svg (needs `expect`)
+```
