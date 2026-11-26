@@ -1,73 +1,136 @@
 # driftsmith
 
-**Find drift between Flagsmith environments, then promote the flags you choose with a plan you can review.**
+**Find drift between Flagsmith environments, then promote the flags you choose with a plan you can review. driftsmith reads production back afterwards to prove the change took effect.**
 
-> Status: design phase. Nothing below runs yet. See [docs/PLAN.md](docs/PLAN.md).
-> Built for *Toggle Wars* (WeMakeDevs × Flagsmith), Track 03: Build on Open Source Flagsmith.
+Built for *Toggle Wars* (WeMakeDevs × Flagsmith), **Track 03: Build on Open Source Flagsmith**.
+Developed and verified against **self-hosted Flagsmith 2.295.2**.
 
-```bash
-driftsmith diff    staging production              # what differs? (exit 1 if drift)
-driftsmith plan    staging production -o plan.json # freeze the changes to review
-driftsmith apply   plan.json                       # apply exactly what was reviewed
+```console
+$ driftsmith diff staging production --project Shop
+feature               aspect                         change     target now                source has
+--------------------  -----------------------------  ---------  ------------------------  ------------------------
+banner                segment_overrides              reordered  vip_users > beta_testers  beta_testers > vip_users
+checkout_button_text  value                          changed    "Buy"                     "Pay now"
+free_shipping         segment_overrides [vip_users]  added      -                         vip_users: on, "free"
+new_checkout          enabled                        changed    off                       on
+pricing_page          variants                       changed    #3=90% #4=10%             #3=50% #4=50%
+
+5 differences (1 ignored)
+
+$ driftsmith plan staging production --project Shop -o plan.json    # review this file in a PR
+$ driftsmith apply plan.json
+backup: .driftsmith/backups/production-2026-11-26T144919Z.json
+  applied        banner  (segment_overrides)
+  ...
+VERIFIED: production now matches the plan (0 drift on planned features)
 ```
 
 ## The problem
 
-Most Flagsmith teams use at least three environments: dev, staging and production. A feature
-gets tuned in staging (enabled state, value, multivariate weights, segment overrides), then
-someone has to repeat every one of those settings by hand in production. Mistakes at this step
-are easy to make and easy to miss.
+A feature gets tuned in staging: its enabled state, value, multivariate weights, and segment
+overrides along with their **evaluation order**. Then someone has to repeat every one of those
+settings by hand in production. Flagsmith can show the differences, but it can't apply them:
 
-- The dashboard's **Compare** page shows the differences, but you can't apply them from there.
-- **Import/export** works on a whole environment at once, offers only `SKIP` or
-  `OVERWRITE_DESTRUCTIVE`, and its mapper does not appear to carry segment overrides.
-- **`flagsmith environment clone`** creates a *new* environment. It doesn't update an existing one.
-- **Terraform** can do this, but only after the team moves all flag management into Terraform.
-
-The request to "apply the state of one or more features from one environment to another" is
-[Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), open since December 2021.
-
-## What driftsmith does
-
-| | |
+| Existing option | What it can't do |
 |---|---|
-| **diff** | Compares two environments in the same project: enabled state, value, multivariate weights, and segment overrides (including their priority order). Output as a table, Markdown, or JSON. |
-| **plan** | Saves the changes you selected, plus a fingerprint of the target environment, to a JSON file you can review in a PR. |
-| **apply** | Refuses if the target changed after the plan was made. Backs up the target, writes through the right API for the environment's versioning mode, then re-reads the target and confirms there is zero drift. |
-| **CI** | A GitHub Action that runs `diff` on a schedule and writes a drift report to the job summary. An ignore file lists differences that are intended (for example, per-environment URLs). |
+| Dashboard **Compare** page | Shows diffs only; nothing to apply |
+| Feature **import/export** | Whole environment at once, only `SKIP` or `OVERWRITE_DESTRUCTIVE`, no segment overrides |
+| `flagsmith environment clone` | Creates a *new* environment; can't update an existing one |
+| Terraform provider | Requires moving all flag management into Terraform first |
 
-It works with a live self-hosted or cloud Flagsmith instance using an organisation API key. The
-team doesn't have to change how it manages flags.
+The request has been open since 2021:
+[Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), *"apply the state
+of one or more features from 1 environment to another."*
+
+## What it does
+
+| Command | |
+|---|---|
+| `diff SRC TGT` | Compares enabled state, value, multivariate weights and segment overrides, including their order, compared by rank. Output is a table, Markdown or JSON. Exits `1` on drift, so it works in CI. |
+| `plan SRC TGT -o plan.json` | Saves the selected changes plus a SHA-256 **fingerprint** of the target to a JSON file you can review. `--feature X` limits the plan; `--aspects` narrows it to specific aspects. |
+| `apply plan.json` | Refuses if the target changed after the plan was made. Refuses environments that require change requests. Asks you to type the environment name to confirm. Backs up the target, writes **only the planned aspects**, then re-reads the target and confirms zero drift before it reports `VERIFIED`. Every run is appended to `.driftsmith/audit.jsonl`. |
+| `plan --from-snapshot BACKUP TGT` | Rollback: builds a plan from a backup, then goes through the same review, apply and verify steps. |
+| GitHub Action | A read-only drift check that writes a Markdown report to the job summary. [Example workflow](docs/examples/drift-check.yml) |
+
+Intended differences, such as per-environment URLs, go in `.driftsmith.toml`:
+
+```toml
+[[ignore]]
+feature = "api_base_url"
+aspects = ["value"]   # still reports it if the flag is turned off in one environment
+```
+
+## Install
+
+Requires Python 3.11+. It has no runtime dependencies.
+
+```bash
+pipx install git+https://github.com/Dhruv-Sharma29/driftsmith
+export FLAGSMITH_API_URL=http://localhost:8000      # self-hosted, or https://api.flagsmith.com
+export FLAGSMITH_API_KEY=...                        # organisation API key (or put both in ./.env)
+driftsmith diff staging production --project "My Project"
+```
+
+## Try the full demo on self-hosted Flagsmith (about 3 minutes)
+
+```bash
+git clone https://github.com/Dhruv-Sharma29/driftsmith && cd driftsmith
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+docker compose -p driftsmith -f demo/docker-compose.yml up -d   # Flagsmith 2.295.2 + Postgres
+python demo/bootstrap.py     # local admin, org, API key -> .env (gitignored)
+python demo/seed.py          # project "Shop" with planted drift between staging and production
+.venv/bin/driftsmith diff staging production --project Shop --config demo/.driftsmith.toml
+```
+
+CI does the same thing on every push: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+starts self-hosted Flagsmith inside the runner, seeds the drift, runs the action and expects
+drift, promotes, then runs the action again and expects none.
 
 ## How it uses Flagsmith
 
-- **Reads:** one `GET /api/v1/environments/{api_key}/document/` call per environment.
-- **Writes:** the admin API. Environments that use v2 feature versioning get a single new version per feature, which is atomic. Other environments are written state by state.
-- **Safety:** environments that require change-request approvals are detected and refused, so the tool never bypasses an approval process.
+- **Reads:** one `GET /api/v1/environments/{key}/document/` call per environment. This is the
+  same document SDKs use for local evaluation, so the diff reflects what clients actually see.
+- **Writes, picked per environment:**
+  - **v2 feature versioning:** one published version per feature, atomic.
+  - **Unversioned environments:** full-body feature-state writes plus the segment-override endpoints.
+- **Respects approvals:** environments that require change requests are refused, never bypassed.
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API.md](docs/API.md)
+Every endpoint and payload was verified against a live instance; see [docs/API.md](docs/API.md).
+That work turned up quirks that shaped the design, including:
+
+- `PATCH` on a feature state **returns 200 but silently drops multivariate weights**. This is
+  why `apply` never trusts a write response and always re-reads to verify.
+- Segment override `priority` numbers aren't normalized: the same order can be stored as
+  `0,1` or `1,2`. The diff compares rank so it doesn't report false drift.
+
+## Safety model
+
+| Rule | How |
+|---|---|
+| `diff` and `plan` can't write | The client is read-only by type |
+| A stale plan is refused | Target fingerprint is checked before any write |
+| Approvals are never bypassed | Change-request environments are refused |
+| Only planned aspects are written | Merged onto the target's current state, so an ignored value never leaks to production |
+| A backup is taken before the first write | `.driftsmith/backups/` |
+| Success means verified | Target is re-read; anything left over is reported as `MISMATCH` (exit 1) |
+| Keys never leak | API key is never written to plans, backups, audit log or error messages |
+
+Each rule has a test in [`tests/test_apply.py`](tests/test_apply.py) and
+[`tests/test_writers.py`](tests/test_writers.py).
+
+## Limitations
+
+- Compares environments **within one project**. Cross-project comparison is not built.
+- Identity overrides are out of scope, because they belong to individual users.
+- Multivariate weights on individual segment overrides are not compared yet.
+- On unversioned environments a feature is written in several calls, so it isn't atomic.
+  A partial failure is reported per feature, with the backup path to roll back from.
 
 ## Docs
 
-| File | What's in it |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data model, the diff → plan → apply flow, safety invariants |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions and the reasoning behind them (ADRs) |
-| [docs/API.md](docs/API.md) | Flagsmith endpoints we depend on, and how each one was verified |
-| [docs/PLAN.md](docs/PLAN.md) | Day-by-day build plan until the Nov 29 deadline, the cut list, and risks |
-| [docs/DEMO.md](docs/DEMO.md) | Demo scenario and shot list for the video |
-| [tasks.md](tasks.md) | Task tracker |
-| [AGENTS.md](AGENTS.md) | Rules for coding agents working in this repo |
-
-## Quickstart (target: works by Nov 27)
-
-```bash
-pipx install driftsmith        # or: pip install -e .
-export FLAGSMITH_API_URL=http://localhost:8000
-export FLAGSMITH_API_KEY=...   # organisation API key
-driftsmith diff staging production --project "Demo"
-```
+[Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [API notes](docs/API.md) ·
+[Build plan](docs/PLAN.md) · [Demo script](docs/DEMO.md)
 
 ## License
 
-BSD-3-Clause, matching Flagsmith.
+BSD-3-Clause, the same license as Flagsmith.
