@@ -7,12 +7,12 @@ Developed and verified against **self-hosted Flagsmith 2.295.2**.
 
 ```console
 $ driftsmith diff staging production --project Shop
-feature               aspect                         change     target now                source has
---------------------  -----------------------------  ---------  ------------------------  ------------------------
-banner                segment_overrides              reordered  vip_users > beta_testers  beta_testers > vip_users
-checkout_button_text  value                          changed    "Buy"                     "Pay now"
-free_shipping         segment_overrides [vip_users]  added      -                         vip_users: on, "free"
-new_checkout          enabled                        changed    off                       on
+feature               aspect                         change     target now                   source has
+--------------------  -----------------------------  ---------  ---------------------------  ---------------------------
+banner                segment_overrides              reordered  vip_users > beta_testers     beta_testers > vip_users
+checkout_button_text  value                          changed    "Buy"                        "Pay now"
+free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
+new_checkout          enabled                        changed    off                          on
 pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
 
 5 differences (1 ignored)
