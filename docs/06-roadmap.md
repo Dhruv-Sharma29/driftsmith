@@ -21,15 +21,16 @@ Phases are [PLAN.md](../PLAN.md)'s; [tasks.md](../tasks.md) is the task-level st
 | Safety | Stale plan and CR environments refused with no writes | Stale: live §2 + test. CR: tests only ([04](04-evaluation.md)) |
 | Time saved | Measured clicks vs 3 commands | **Not measured yet** |
 
+Done after the phases: **per-aspect selection** (`plan --interactive`), as a maintainer
+suggested on #542 ([08](08-implementation-notes.md) §11).
+
 ## Next, if pursued
 
 Ordered by value to a real team, not by effort:
 
-1. **Per-aspect selection when planning** (`plan --interactive`): pick features and aspects
-   from the diff, as a maintainer suggested on #542.
-2. **PR comment mode** for the action: post the Markdown diff on the pull request that
+1. **PR comment mode** for the action: post the Markdown diff on the pull request that
    changes `.driftsmith.toml` or the plan.
-3. **Multivariate weights on segment overrides** (the documented gap).
-4. **Change requests:** open one instead of refusing, where `workflows_logic` is installed.
-5. **Cross-project promotion** by feature and segment name.
-6. **Pipelines:** `dev → staging → production` as one reviewed chain.
+2. **Multivariate weights on segment overrides** (the documented gap).
+3. **Change requests:** open one instead of refusing, where `workflows_logic` is installed.
+4. **Cross-project promotion** by feature and segment name.
+5. **Pipelines:** `dev → staging → production` as one reviewed chain.

@@ -69,6 +69,7 @@ to *fix* drift safely, including the overrides and weights that decide who sees 
 |---|---|
 | `diff SRC TGT` | Compares enabled state, value, multivariate weights and segment overrides, including their order, compared by rank. Output is a table, Markdown or JSON. Exits `1` on drift, so it works in CI. |
 | `plan SRC TGT -o plan.json` | Saves the selected changes plus a SHA-256 **fingerprint** of the target to a JSON file you can review. `--feature X` limits the plan; `--aspects` narrows it to specific aspects. |
+| `plan -i SRC TGT` | **Pick what to promote** from a checkbox list: one row per feature and aspect (enabled, value, multivariate weights, segment overrides), as a Flagsmith maintainer suggested on #542. Toggle rows by number and press Enter. Only what you keep goes into the plan. |
 | `apply plan.json` | Refuses if the target changed after the plan was made. Refuses environments that require change requests. Asks you to type the environment name to confirm. Backs up the target, writes **only the planned aspects**, then re-reads the target and confirms zero drift before it reports `VERIFIED`. Every run is appended to `.driftsmith/audit.jsonl`. |
 | `plan --from-snapshot BACKUP TGT` | Rollback: builds a plan from a backup, then goes through the same review, apply and verify steps. |
 | GitHub Action | A read-only drift check that writes a Markdown report to the job summary. [Example workflow](docs/examples/drift-check.yml) |

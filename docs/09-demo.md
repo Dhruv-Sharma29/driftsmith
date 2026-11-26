@@ -26,7 +26,7 @@ the video.
 |---|---|---|
 | 0:00–0:20 | Dashboard Compare page: differences shown, no apply button. Issue #542 open since 2021 | "You tested it in staging. Now you redo every flag in prod by hand. Flagsmith can show you the diff but can't apply it, and people have been asking since 2021." |
 | 0:20–0:50 | `driftsmith diff staging production` table: 5 drifts, `api_base_url` listed as ignored | "One command finds every difference, including segment override order, which is easy to miss and changes who sees what." |
-| 0:50–1:10 | `driftsmith plan … -o plan.json`, then show the plan in a PR | "The plan is a file you can review. Apply writes exactly what was reviewed." |
+| 0:50–1:10 | `driftsmith plan -i …`: untick `checkout_button_text`, press Enter, show the plan file | "A Flagsmith maintainer asked for checkboxes on #542. Pick exactly what ships. The plan is a file you can review, and apply writes exactly that." |
 | 1:10–1:40 | **Edit production in the dashboard**, then `driftsmith apply plan.json` → `REFUSED: target changed since plan` | "If someone changes prod after you review, driftsmith won't overwrite their change." |
 | 1:40–2:10 | Re-plan → apply → backup path → `VERIFIED: 0 drift`, and the dashboard now matches | "It doesn't trust a 200 OK. It reads prod back and checks." |
 | 2:10–2:35 | GitHub Action run fails on drift, Markdown summary in the job | "In CI it runs on a schedule, so drift gets caught before a customer finds it." |

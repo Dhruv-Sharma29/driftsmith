@@ -14,8 +14,8 @@ pause "Shot 1: show the dashboard Compare page and issue #542"
 printf '$ driftsmith diff staging production\n'; ds diff staging production "${opts[@]}" --show-ignored
 pause "Shot 2: every difference, override order included"
 
-printf '$ driftsmith plan staging production -o plan.json\n'; ds plan staging production "${opts[@]}" -o plan.json
-pause "Shot 3: open plan.json (a reviewable file). Next: EDIT PRODUCTION IN THE DASHBOARD"
+printf '$ driftsmith plan -i staging production -o plan.json\n'; ds plan -i staging production "${opts[@]}" -o plan.json
+pause "Shot 3: untick a row, press Enter, open plan.json. Next: EDIT PRODUCTION IN THE DASHBOARD (a flag you kept)"
 
 printf '$ driftsmith apply plan.json\n'; ds apply plan.json --yes
 pause "Shot 4: refused, because production changed after review (if not refused, the dashboard edit was missed)"

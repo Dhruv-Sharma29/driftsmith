@@ -112,15 +112,87 @@ def cmd_plan(args, api, out) -> int:
         target_name = args.envs[1]
     tgt, tdoc = fetch(api, project, find_env(api, project, target_name))
     changes = diff(src, tgt, args.aspects, load_ignore(args.config))
-    p = planmod.build(src, tgt, changes, now(), set(args.feature) if args.feature else None)
     for c in changes:
         if c.aspect == "feature" and not c.ignored:
             print(f"warning: {c.feature!r} exists in only one environment; not promotable", file=sys.stderr)
+    labels = variant_labels(tdoc)
+    if args.interactive:
+        if not sys.stdin.isatty():
+            raise ValueError("--interactive needs a terminal")
+        only = set(args.feature) if args.feature else None
+        groups = promotable_groups(changes, only)
+        keep = choose(groups, input, out, labels)
+        if keep is None:
+            print("cancelled; no plan written", file=out)
+            return 1
+        changes = [c for c in changes if (c.feature, c.aspect) in keep]
+    p = planmod.build(src, tgt, changes, now(), set(args.feature) if args.feature else None)
     Path(args.output).write_text(planmod.to_json(p) + "\n")
-    print(render.table([c for c in changes if any(f.feature_name == c.feature for f in p.features)],
-                       labels=variant_labels(tdoc)), file=out)
+    planned = {(f.feature_name, a) for f in p.features for a in f.aspects}
+    print(render.table([c for c in changes if (c.feature, c.aspect) in planned], labels=labels), file=out)
     print(f"\nplan: {len(p.features)} feature(s) -> {args.output}  (review it, then: driftsmith apply {args.output})", file=out)
     return 0
+
+
+# --- plan --interactive: per-aspect selection (#542: "perhaps a list of checkboxes" for value,
+# enabled state, mv rules, segment overrides) --------------------------------------------
+
+def promotable_groups(changes, only=None) -> list[tuple[str, str, list]]:
+    """One row per (feature, aspect) that a plan could include, in diff order."""
+    groups: dict[tuple[str, str], list] = {}
+    for c in changes:
+        if not c.ignored and c.aspect in ASPECTS and (only is None or c.feature in only):
+            groups.setdefault((c.feature, c.aspect), []).append(c)
+    return [(f, a, cs) for (f, a), cs in groups.items()]
+
+
+def _summary(changes, labels) -> str:
+    parts = []
+    for c in changes:
+        if c.aspect != "segment_overrides":
+            parts.append(f"{render.fmt(c.before, labels)} -> {render.fmt(c.after, labels)}")
+        elif c.kind == "reordered":
+            parts.append(f"order {render.fmt(c.before)} -> {render.fmt(c.after)}")
+        else:
+            parts.append(f"{c.kind} {c.segment}")
+    return "; ".join(parts)
+
+
+def choose(groups, ask, out, labels=None) -> set[tuple[str, str]] | None:
+    """Checkbox loop. Everything starts selected. Returns kept (feature, aspect) pairs, or
+    None if the user quits. `ask` is `input` in real use; tests pass a scripted one."""
+    selected = set(range(len(groups)))
+    if not groups:
+        print("No promotable differences.", file=out)
+        return set()
+    width = max(len(f) for f, _, _ in groups)
+    while True:
+        print(file=out)
+        for i, (feature, aspect, cs) in enumerate(groups):
+            mark = "x" if i in selected else " "
+            print(f" {i + 1:>2} [{mark}] {feature:<{width}}  {aspect:<17}  {_summary(cs, labels)}", file=out)
+        print(f"\n{len(selected)} of {len(groups)} selected.", file=out)
+        try:
+            answer = ask("Toggle numbers (e.g. 2 4), a = all, n = none, Enter = write plan, q = quit: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):  # Ctrl-D / Ctrl-C cancel, never crash
+            print(file=out)
+            return None
+        if answer == "":
+            return {(f, a) for i, (f, a, _) in enumerate(groups) if i in selected}
+        if answer == "q":
+            return None
+        if answer in ("a", "n"):
+            selected = set(range(len(groups))) if answer == "a" else set()
+            continue
+        try:
+            picks = {int(x) for x in answer.replace(",", " ").split()}
+        except ValueError:
+            print(f"Didn't understand {answer!r}.", file=out)
+            continue
+        if bad := sorted(x for x in picks if not 1 <= x <= len(groups)):
+            print(f"No row {', '.join(map(str, bad))}.", file=out)
+            continue
+        selected ^= {x - 1 for x in picks}
 
 
 def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = STATE_DIR) -> int:
@@ -193,7 +265,10 @@ def cmd_apply(args, api, out) -> int:
         if not sys.stdin.isatty():
             raise Refused("refusing to apply without a terminal; pass --yes in automation")
         print(f"Apply {len(p.features)} feature(s) from {p.source_env!r} to {p.target_env!r}.", file=out)
-        return input(f"Type the target environment name ({p.target_env}) to confirm: ").strip() == p.target_env
+        try:
+            return input(f"Type the target environment name ({p.target_env}) to confirm: ").strip() == p.target_env
+        except (EOFError, KeyboardInterrupt):  # Ctrl-D / Ctrl-C = not confirmed
+            return False
 
     return run_apply(p, api, make_client(read_only=False), confirm, out)
 
@@ -222,6 +297,8 @@ def parser() -> argparse.ArgumentParser:
     pl.add_argument("-o", "--output", default="plan.json")
     pl.add_argument("--feature", action="append", help="limit to this feature (repeatable)")
     pl.add_argument("--from-snapshot", help="use a backup file as the source (rollback)")
+    pl.add_argument("-i", "--interactive", action="store_true",
+                    help="choose which features and aspects to promote from a checkbox list")
     common(pl)
 
     a = sub.add_parser("apply", help="apply a reviewed plan")

@@ -70,6 +70,19 @@ documents.
 story against a live instance in one command, so the claims in [04](04-evaluation.md) can be
 reproduced, not just quoted.
 
+### 11. Per-aspect selection (`plan --interactive`)
+
+A Flagsmith maintainer commented on #542 that teams might want to apply only some aspects,
+*"perhaps a list of checkboxes"* for value, enabled state, mv rules and segment overrides.
+`plan -i` shows exactly that: one row per feature and aspect, all selected by default; you
+toggle rows by number. The plan, and so the write and the verification, covers only the kept
+rows. Live check: deselecting two of five rows left exactly those two drifts after apply.
+
+Running it in a real terminal found a bug: Ctrl-D at a prompt raised `EOFError` with a
+traceback, and `apply`'s confirmation prompt had the same flaw. Both now cancel cleanly and
+write nothing (`test_ctrl_d_or_ctrl_c_cancels_instead_of_crashing`,
+`test_apply_confirmation_ctrl_d_is_not_confirmed`).
+
 ## How the work was split
 
 Phase 0 (environment, API verification, fixtures) and the I/O layer (`client`, `writers`,

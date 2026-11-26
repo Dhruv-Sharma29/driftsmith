@@ -13,10 +13,11 @@ planned state on both Flagsmith write models?
 | Pure core | diff, ignore rules, plan building and strict parsing, rendering, model parsing of **real captured documents** | `tests/test_diff.py` (14), `test_config.py` (8), `test_plan.py` (19), `test_render.py` (6), `test_model.py` (9) |
 | Writers | Exact request sequences and bodies for v1 and v2, using a fake transport | `tests/test_writers.py` (14) |
 | Apply pipeline | Safety rules I2–I7 against a fake API that can make writes "not take effect" | `tests/test_apply.py` (10) |
+| Per-aspect selection | `plan --interactive`: grouping, toggling, cancel (including Ctrl-D and Ctrl-C), and that the plan file holds exactly the chosen aspects | `tests/test_interactive.py` (15) |
 | Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt) |
 | Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45848903069` |
 
-81 tests total, all passing (`pytest -q`). None of them touch the network.
+96 tests total, all passing (`pytest -q`). None of them touch the network.
 
 ## The seeded scenario
 
@@ -42,7 +43,7 @@ between staging and production, each a different kind:
 | §4 rollback from backup | Exact pre-apply state, including the §2 edit | VERIFIED; re-diff shows the §2 state again (`"Buy today"`) |
 | §5 apply into v2 production | VERIFIED; one version per planned feature | VERIFIED; versions 1 → 2 for the 5 planned features; `api_base_url` stays at 1 |
 
-CI (run `45848903069`): unit job 81 passed; the e2e job's first action step reported
+CI (run `45848903069`, before `--interactive` existed): unit job 81 passed; the e2e job's first action step reported
 `drift=true` (5 differences), apply reported VERIFIED, and the second action step reported
 `drift=false`.
 

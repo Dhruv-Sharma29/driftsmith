@@ -21,7 +21,7 @@ Prior art):
 [Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), *"apply the state
 of one or more features from 1 environment to another"*, has been open since 2021-12-04. A
 maintainer comment on it asks for per-aspect selection: value, enabled, multivariate rules and
-segment overrides.
+segment overrides. `plan --interactive` does exactly that.
 
 ## What it does
 
