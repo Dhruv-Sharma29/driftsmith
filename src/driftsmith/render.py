@@ -1,0 +1,69 @@
+"""[Change] -> text. Pure: returns strings, prints nothing."""
+
+import dataclasses
+import json
+
+from .diff import Change
+from .model import FlagState, SegmentOverride
+
+HEADERS = ("feature", "aspect", "change", "target now", "source has")
+
+
+def fmt(v: object) -> str:
+    if v is None:
+        return "-"
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    if isinstance(v, SegmentOverride):
+        return f"{v.segment_name}: {fmt(v.enabled)}, {json.dumps(v.value)}"
+    if isinstance(v, FlagState):
+        return "present"
+    if isinstance(v, list):  # reordered: segment names in evaluation order
+        return " > ".join(v) or "-"
+    if isinstance(v, tuple):  # variants: (option_id, percentage)
+        return " ".join(f"#{oid}={pct:g}%" for oid, pct in v) or "none"
+    return json.dumps(v)
+
+
+def _rows(changes: list[Change], show_ignored: bool) -> list[tuple[str, ...]]:
+    rows = []
+    for c in changes:
+        if c.ignored and not show_ignored:
+            continue
+        aspect = f"{c.aspect} [{c.segment}]" if c.segment else c.aspect
+        kind = f"{c.kind} (ignored)" if c.ignored else c.kind
+        rows.append((c.feature, aspect, kind, fmt(c.before), fmt(c.after)))
+    return rows
+
+
+def summary(changes: list[Change]) -> str:
+    ignored = sum(c.ignored for c in changes)
+    real = len(changes) - ignored
+    head = f"{real} difference{'s' if real != 1 else ''}" if real else "No drift"
+    return head + (f" ({ignored} ignored)" if ignored else "")
+
+
+def table(changes: list[Change], show_ignored: bool = False) -> str:
+    rows = _rows(changes, show_ignored)
+    if not rows:
+        return summary(changes)
+    widths = [max(len(r[i]) for r in [HEADERS, *rows]) for i in range(len(HEADERS))]
+    line = lambda r: "  ".join(cell.ljust(w) for cell, w in zip(r, widths)).rstrip()
+    return "\n".join([line(HEADERS), line(tuple("-" * w for w in widths)), *map(line, rows), "", summary(changes)])
+
+
+def markdown(changes: list[Change], source: str, target: str, show_ignored: bool = False) -> str:
+    out = [f"### Flag drift: `{source}` → `{target}`", ""]
+    rows = _rows(changes, show_ignored)
+    if rows:
+        esc = lambda s: s.replace("|", "\\|")
+        out += ["| " + " | ".join(h.capitalize() for h in HEADERS) + " |", "|" + "---|" * len(HEADERS)]
+        out += ["| " + " | ".join(esc(cell) for cell in r) + " |" for r in rows]
+        out.append("")
+    out.append(f"**{summary(changes)}**")
+    return "\n".join(out)
+
+
+def to_json(changes: list[Change]) -> str:
+    # asdict recurses into nested FlagState / SegmentOverride values.
+    return json.dumps([dataclasses.asdict(c) for c in changes], indent=2)

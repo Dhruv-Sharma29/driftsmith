@@ -1,0 +1,66 @@
+name: driftsmith drift check
+description: Fail the job when two Flagsmith environments drift apart, and write the drift report to the job summary. Read-only; never applies changes.
+branding:
+  icon: git-pull-request
+  color: purple
+
+inputs:
+  api-url:
+    description: Flagsmith API base URL, e.g. https://flagsmith.example.com (self-hosted) or https://api.flagsmith.com
+    required: true
+  api-key:
+    description: Organisation API key. Pass it from a repository secret, never inline.
+    required: true
+  source:
+    description: Environment that is correct (e.g. staging)
+    required: true
+  target:
+    description: Environment to check against it (e.g. production)
+    required: true
+  project:
+    description: Flagsmith project name
+    required: true
+  config:
+    description: Path to the ignore-rules file; skipped if the file does not exist
+    default: .driftsmith.toml
+
+outputs:
+  drift:
+    description: "'true' if non-ignored drift was found, otherwise 'false'"
+    value: ${{ steps.diff.outputs.drift }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    # Installs from this action's own checkout, so it works without a PyPI release.
+    - shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+
+    - id: diff
+      shell: bash
+      # Inputs go through env, never interpolated into the script (prevents shell injection).
+      env:
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+        FLAGSMITH_API_KEY: ${{ inputs.api-key }}
+        DS_SOURCE: ${{ inputs.source }}
+        DS_TARGET: ${{ inputs.target }}
+        DS_PROJECT: ${{ inputs.project }}
+        DS_CONFIG: ${{ inputs.config }}
+      run: |
+        args=(diff "$DS_SOURCE" "$DS_TARGET" --project "$DS_PROJECT" --format md)
+        [ -f "$DS_CONFIG" ] && args+=(--config "$DS_CONFIG")
+        set +e
+        driftsmith "${args[@]}" > "$RUNNER_TEMP/drift.md"
+        code=$?
+        set -e
+        cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"
+        case $code in
+          0) echo "drift=false" >> "$GITHUB_OUTPUT" ;;
+          1) echo "drift=true"  >> "$GITHUB_OUTPUT"; echo "::error::Flag drift between $DS_SOURCE and $DS_TARGET (see job summary)" ;;
+          *) echo "::error::driftsmith failed with exit code $code" ;;
+        esac
+        exit $code

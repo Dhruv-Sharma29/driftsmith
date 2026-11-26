@@ -1,0 +1,249 @@
+"""driftsmith CLI (imperative shell). Exit codes: 0 ok/no drift · 1 drift, refused or
+mismatch · 2 usage or API error (AGENTS.md; CI depends on them)."""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__, config, plan as planmod, render
+from .client import ApiError, Client
+from .diff import ASPECTS, diff, has_drift
+from .model import Snapshot
+from .writers import merge, pick_writer
+
+STATE_DIR = Path(".driftsmith")
+
+
+class Refused(Exception):
+    """Apply stopped on purpose before writing (exit 1)."""
+
+
+# --- environment / API helpers -----------------------------------------------------------
+
+def load_dotenv(path=Path(".env")) -> None:
+    """Fill FLAGSMITH_* from ./.env if not already set. Never prints values."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        k, sep, v = line.partition("=")
+        if sep and k.startswith("FLAGSMITH_") and k not in os.environ:
+            os.environ[k] = v.strip()
+
+
+def make_client(read_only: bool) -> Client:
+    url, key = os.environ.get("FLAGSMITH_API_URL"), os.environ.get("FLAGSMITH_API_KEY")
+    if not url or not key:
+        raise ValueError("set FLAGSMITH_API_URL and FLAGSMITH_API_KEY (or put them in ./.env)")
+    return Client(url, key, read_only=read_only)
+
+
+def find_project(api, name: str | None) -> dict:
+    projects = api.get_all("/api/v1/projects/")
+    if name is None:
+        if len(projects) == 1:
+            return projects[0]
+        raise ValueError(f"--project is required; available: {sorted(p['name'] for p in projects)}")
+    hits = [p for p in projects if p["name"] == name]
+    if len(hits) != 1:
+        raise ValueError(f"project {name!r} not found (or ambiguous); available: {sorted(p['name'] for p in projects)}")
+    return hits[0]
+
+
+def find_env(api, project: dict, name: str) -> dict:
+    envs = api.get_all(f"/api/v1/environments/?project={project['id']}")
+    hits = [e for e in envs if e["name"] == name]
+    if not hits:
+        raise ValueError(f"environment {name!r} not in project {project['name']!r}; available: {sorted(e['name'] for e in envs)}")
+    return hits[0]
+
+
+def fetch(api, project: dict, env: dict) -> tuple[Snapshot, dict]:
+    doc = api.get(f"/api/v1/environments/{env['api_key']}/document/")
+    needs_cr = env.get("minimum_change_request_approvals") is not None \
+        or project.get("minimum_change_request_approvals") is not None
+    return Snapshot.from_document(doc, v2_versioning=bool(env.get("use_v2_feature_versioning")),
+                                  requires_change_requests=needs_cr), doc
+
+
+def load_ignore(path: str | None):
+    if path is None:
+        path = ".driftsmith.toml" if Path(".driftsmith.toml").is_file() else None
+    if path is None:
+        return None
+    return config.matcher(config.parse(Path(path).read_text()))
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# --- commands ----------------------------------------------------------------------------
+
+def cmd_diff(args, api, out) -> int:
+    project = find_project(api, args.project)
+    src, _ = fetch(api, project, find_env(api, project, args.source))
+    tgt, _ = fetch(api, project, find_env(api, project, args.target))
+    changes = diff(src, tgt, args.aspects, load_ignore(args.config))
+    if args.format == "json":
+        print(render.to_json(changes), file=out)
+    elif args.format == "md":
+        print(render.markdown(changes, args.source, args.target, args.show_ignored), file=out)
+    else:
+        print(render.table(changes, args.show_ignored), file=out)
+    return 1 if has_drift(changes) else 0
+
+
+def cmd_plan(args, api, out) -> int:
+    project = find_project(api, args.project)
+    if args.from_snapshot:
+        if len(args.envs) != 1:
+            raise ValueError("with --from-snapshot give only the TARGET environment")
+        backup = json.loads(Path(args.from_snapshot).read_text())
+        src = Snapshot.from_document(backup["document"])
+        target_name = args.envs[0]
+    else:
+        if len(args.envs) != 2:
+            raise ValueError("usage: driftsmith plan SOURCE TARGET -o plan.json")
+        src, _ = fetch(api, project, find_env(api, project, args.envs[0]))
+        target_name = args.envs[1]
+    tgt, _ = fetch(api, project, find_env(api, project, target_name))
+    changes = diff(src, tgt, args.aspects, load_ignore(args.config))
+    p = planmod.build(src, tgt, changes, now(), set(args.feature) if args.feature else None)
+    for c in changes:
+        if c.aspect == "feature" and not c.ignored:
+            print(f"warning: {c.feature!r} exists in only one environment; not promotable", file=sys.stderr)
+    Path(args.output).write_text(planmod.to_json(p) + "\n")
+    print(render.table([c for c in changes if any(f.feature_name == c.feature for f in p.features)]), file=out)
+    print(f"\nplan: {len(p.features)} feature(s) -> {args.output}  (review it, then: driftsmith apply {args.output})", file=out)
+    return 0
+
+
+def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = STATE_DIR) -> int:
+    """The apply pipeline (ARCHITECTURE §3). `api` reads; `writer_api` is the only writer."""
+    env = api.get(f"/api/v1/environments/{p.target_key}/")
+    project = next(pr for pr in api.get_all("/api/v1/projects/") if pr["id"] == env["project"])
+    before, doc = fetch(api, project, env)
+
+    if planmod.is_stale(p, before):                                   # I3
+        raise Refused(f"target {p.target_env!r} changed since this plan was made. "
+                      "Nothing was written. Re-run `driftsmith plan` and review again.")
+    if before.requires_change_requests:                               # I4
+        raise Refused(f"{p.target_env!r} requires change-request approvals; driftsmith won't bypass "
+                      "them. Nothing was written.")
+    if not p.features:
+        print("plan is empty; nothing to do", file=out)
+        return 0
+    if not confirm(p):
+        raise Refused("not confirmed. Nothing was written.")
+
+    ts = now().replace(":", "")
+    backup = state_dir / "backups" / f"{p.target_env}-{ts}.json"      # I5
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    backup.write_text(json.dumps({"taken_at": ts, "environment": p.target_env, "document": doc}, indent=1))
+    print(f"backup: {backup}", file=out)
+
+    writer = pick_writer(writer_api, env["id"], p.target_key, before.v2_versioning)
+    status = {f.feature_name: "not attempted" for f in p.features}
+    error = None
+    for f in p.features:                                              # I2: only planned features
+        try:
+            writer.apply(before.flags[f.feature_name], f.desired, f.aspects)
+            status[f.feature_name] = "applied"
+        except ApiError as e:
+            status[f.feature_name], error = "failed", str(e)
+            break
+
+    after, _ = fetch(api, project, env)                               # I6: verify by re-reading
+    names = [f.feature_name for f in p.features if status[f.feature_name] == "applied"]
+    expected = {f.feature_name: merge(before.flags[f.feature_name], f.desired, f.aspects) for f in p.features}
+    remaining = diff(
+        Snapshot(before.project_id, p.target_key, p.target_env, {n: expected[n] for n in names}),
+        Snapshot(after.project_id, p.target_key, p.target_env, {n: after.flags[n] for n in names}))
+
+    verified = error is None and not remaining
+    result = "VERIFIED" if verified else ("FAILED" if error else "MISMATCH")
+    with (state_dir / "audit.jsonl").open("a") as log:
+        log.write(json.dumps({"at": now(), "source": p.source_env, "target": p.target_env,
+                              "fingerprint": p.target_fingerprint, "result": result, "backup": str(backup),
+                              "features": [{"name": f.feature_name, "aspects": list(f.aspects),
+                                            "status": status[f.feature_name]} for f in p.features]}) + "\n")
+
+    for f in p.features:
+        print(f"  {status[f.feature_name]:14} {f.feature_name}  ({', '.join(f.aspects)})", file=out)
+    if error:
+        print(f"error: {error}", file=out)
+    if remaining:
+        print("target does not match the plan after writing:\n" + render.table(remaining), file=out)
+    print(f"{result}: {p.target_env} " + ("now matches the plan (0 drift on planned features)" if verified
+          else f"- restore with: driftsmith plan --from-snapshot {backup} {p.target_env} -o rollback.json"), file=out)
+    return 0 if verified else 1
+
+
+def cmd_apply(args, api, out) -> int:
+    p = planmod.from_json(Path(args.plan).read_text())
+
+    def confirm(p) -> bool:
+        if args.yes:
+            return True
+        if not sys.stdin.isatty():
+            raise Refused("refusing to apply without a terminal; pass --yes in automation")
+        print(f"Apply {len(p.features)} feature(s) from {p.source_env!r} to {p.target_env!r}.", file=out)
+        return input(f"Type the target environment name ({p.target_env}) to confirm: ").strip() == p.target_env
+
+    return run_apply(p, api, make_client(read_only=False), confirm, out)
+
+
+# --- entry point -------------------------------------------------------------------------
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="driftsmith", description="Find drift between Flagsmith environments; promote it with a reviewed plan.")
+    ap.add_argument("--version", action="version", version=f"driftsmith {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def common(p):
+        p.add_argument("--project", help="project name (optional if the key sees one project)")
+        p.add_argument("--config", help="ignore rules (default: ./.driftsmith.toml if present)")
+        p.add_argument("--aspects", type=lambda s: tuple(s.split(",")), default=ASPECTS,
+                       help=f"comma-separated subset of {','.join(ASPECTS)}")
+
+    d = sub.add_parser("diff", help="show drift; exit 1 if any")
+    d.add_argument("source"); d.add_argument("target")
+    d.add_argument("--format", choices=("table", "md", "json"), default="table")
+    d.add_argument("--show-ignored", action="store_true")
+    common(d)
+
+    pl = sub.add_parser("plan", help="write a reviewable plan file")
+    pl.add_argument("envs", nargs="+", metavar="ENV", help="SOURCE TARGET, or just TARGET with --from-snapshot")
+    pl.add_argument("-o", "--output", default="plan.json")
+    pl.add_argument("--feature", action="append", help="limit to this feature (repeatable)")
+    pl.add_argument("--from-snapshot", help="use a backup file as the source (rollback)")
+    common(pl)
+
+    a = sub.add_parser("apply", help="apply a reviewed plan")
+    a.add_argument("plan")
+    a.add_argument("--yes", action="store_true", help="skip the interactive confirmation")
+    return ap
+
+
+def main(argv=None) -> int:
+    args = parser().parse_args(argv)
+    load_dotenv()
+    try:
+        bad = set(getattr(args, "aspects", ())) - set(ASPECTS)
+        if bad:
+            raise ValueError(f"unknown aspects {sorted(bad)}; valid: {','.join(ASPECTS)}")
+        api = make_client(read_only=True)                             # I1: reads can't write
+        return {"diff": cmd_diff, "plan": cmd_plan, "apply": cmd_apply}[args.cmd](args, api, sys.stdout)
+    except Refused as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 1
+    except (ApiError, ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
