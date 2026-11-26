@@ -7,7 +7,7 @@
 | 0 Foundations | Done | docs/02-flagsmith-api.md, tests/fixtures/ |
 | 1 Read path | Done | docs/evidence/live-run.txt §1 |
 | 2 Write path (v1) | Done | docs/evidence/live-run.txt §2–4, tests/test_apply.py |
-| 3 v2 + CI | Done | docs/evidence/live-run.txt §5, CI run 45848903069 |
+| 3 v2 + CI | Done | docs/evidence/live-run.txt §5, CI run 45851881770 |
 | 4 Ship | README done; video, public repo, submission open | tasks.md 020–021 |
 
 Status by phase with evidence: [docs/06-roadmap.md](docs/06-roadmap.md). Where building

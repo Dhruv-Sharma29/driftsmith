@@ -67,7 +67,7 @@ segment overrides. `plan --interactive` does exactly that.
 | S5 | Success is reported only after re-reading the target and finding zero drift | `test_write_that_did_not_take_effect_is_a_mismatch`; `evidence/live-run.txt` §3 |
 | S6 | Works on v1 and v2 environments; v2 publishes one version per planned feature | `evidence/live-run.txt` §5: 1 → 2 versions for each planned feature; `api_base_url` (unplanned) stays at 1 |
 | S7 | Rollback restores the exact pre-apply state through the same reviewed path | `evidence/live-run.txt` §4: the post-rollback diff equals the §2 state, including the dashboard edit |
-| S8 | Runs unattended in CI against self-hosted Flagsmith | `.github/workflows/ci.yml`, run `45848903069` (green) |
+| S8 | Runs unattended in CI against self-hosted Flagsmith | `.github/workflows/ci.yml`, run `45851881770` (green) |
 | S9 | No API key in plans, backups, audit log, errors or fixtures | `test_outputs_never_contain_the_api_key`, `test_api_error_never_contains_key`; fixtures scrubbed |
 
 ## The honest risk to the thesis

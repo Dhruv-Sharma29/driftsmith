@@ -15,7 +15,7 @@ planned state on both Flagsmith write models?
 | Apply pipeline | Safety rules I2–I7 against a fake API that can make writes "not take effect" | `tests/test_apply.py` (10) |
 | Per-aspect selection | `plan --interactive`: grouping, toggling, cancel (including Ctrl-D and Ctrl-C), and that the plan file holds exactly the chosen aspects | `tests/test_interactive.py` (15) |
 | Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt) |
-| Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45848903069` |
+| Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45851881770` |
 
 96 tests total, all passing (`pytest -q`). None of them touch the network.
 
@@ -43,7 +43,7 @@ between staging and production, each a different kind:
 | §4 rollback from backup | Exact pre-apply state, including the §2 edit | VERIFIED; re-diff shows the §2 state again (`"Buy today"`) |
 | §5 apply into v2 production | VERIFIED; one version per planned feature | VERIFIED; versions 1 → 2 for the 5 planned features; `api_base_url` stays at 1 |
 
-CI (run `45848903069`, before `--interactive` existed): unit job 81 passed; the e2e job's first action step reported
+CI (run `45851881770`): unit job 96 passed; the e2e job's first action step reported
 `drift=true` (5 differences), apply reported VERIFIED, and the second action step reported
 `drift=false`.
 

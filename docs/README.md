@@ -47,7 +47,7 @@ why every apply ends with verification.
 **20 of 21 plan tasks done** ([tasks.md](../tasks.md)).
 - 96 tests pass.
 - CI on GitHub is green, including an end-to-end job that starts self-hosted Flagsmith inside
-  the runner (run `45848903069`).
+  the runner (run `45851881770`).
 - [evidence/live-run.txt](evidence/live-run.txt) records the full story against the local
   instance: diff, stale refusal, verified apply, rollback, and the v2 write path.
 
