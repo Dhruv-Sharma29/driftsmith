@@ -1,5 +1,7 @@
 # driftsmith
 
+[![ci](https://github.com/Dhruv-Sharma29/driftsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Sharma29/driftsmith/actions/workflows/ci.yml)
+
 **Find drift between Flagsmith environments, then promote the flags you choose with a plan you can review. driftsmith reads production back afterwards to prove the change took effect.**
 
 Built for *Toggle Wars* (WeMakeDevs × Flagsmith), **Track 03: Build on Open Source Flagsmith**.
@@ -17,13 +19,23 @@ pricing_page          variants                       changed    variant_a=90% va
 
 5 differences (1 ignored)
 
-$ driftsmith plan staging production --project Shop -o plan.json    # review this file in a PR
+$ driftsmith plan -i staging production --project Shop -o plan.json   # tick what to promote
+  1 [x] banner                segment_overrides  order vip_users > beta_testers -> beta_testers > vip_users
+  2 [ ] checkout_button_text  value              "Buy" -> "Pay now"
+  3 [x] free_shipping         segment_overrides  added vip_users
+  ...
 $ driftsmith apply plan.json
 backup: .driftsmith/backups/production-2026-11-26T144919Z.json
   applied        banner  (segment_overrides)
   ...
 VERIFIED: production now matches the plan (0 drift on planned features)
 ```
+
+**Proof it works.** 96 tests, no network. Every push runs [CI](.github/workflows/ci.yml),
+which starts self-hosted Flagsmith in the runner, finds the seeded drift, promotes it, and
+checks it's gone. [`docs/evidence/live-run.txt`](docs/evidence/live-run.txt) records the full
+story on a live instance: a stale plan refused, a verified apply, a rollback, and the v2 path.
+Regenerate it with `bash demo/evidence.sh`.
 
 ## The problem
 
@@ -56,6 +68,7 @@ FlagLens README as of 2026-11-26:
 | Segment overrides | — | ✓ added, removed, changed, and **evaluation order** |
 | Intended differences | — | `.driftsmith.toml` ignore rules |
 | Fixes the drift | — (read-only by design) | reviewed plan → apply → re-read and verify, with backup and rollback |
+| Choose what to promote, per aspect | — | `plan -i` checkbox list (as suggested on #542) |
 | Runs in CI | — | GitHub Action, exit codes, Markdown job summary |
 | Live dashboard with change history | ✓ refreshes every 30 s and records changes | — (CLI; the Flagsmith dashboard has a Compare page) |
 | Credentials needed | Public client-side SDK keys only | Organisation API key (reads the full environment document, and writes) |
