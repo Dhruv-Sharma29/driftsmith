@@ -42,6 +42,27 @@ The request has been open since 2021:
 [Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), *"apply the state
 of one or more features from 1 environment to another."*
 
+### Compared with FlagLens
+
+[FlagLens](https://github.com/mrjack-star/FlagLens) is another drift tool for self-hosted
+Flagsmith. They solve different halves of the problem. This comparison is based on the
+FlagLens README as of 2026-11-26:
+
+| | FlagLens | driftsmith |
+|---|---|---|
+| Compares enabled state and value | ✓ | ✓ |
+| Flags that exist in only one environment | ✓ | ✓ (reported; not promotable, because features are project-level) |
+| Multivariate weights | — | ✓ |
+| Segment overrides | — | ✓ added, removed, changed, and **evaluation order** |
+| Intended differences | — | `.driftsmith.toml` ignore rules |
+| Fixes the drift | — (read-only by design) | reviewed plan → apply → re-read and verify, with backup and rollback |
+| Runs in CI | — | GitHub Action, exit codes, Markdown job summary |
+| Live dashboard with change history | ✓ refreshes every 30 s and records changes | — (CLI; the Flagsmith dashboard has a Compare page) |
+| Credentials needed | Public client-side SDK keys only | Organisation API key (reads the full environment document, and writes) |
+
+Pick FlagLens to *watch* two environments with the lowest possible privilege. Pick driftsmith
+to *fix* drift safely, including the overrides and weights that decide who sees what.
+
 ## What it does
 
 | Command | |
