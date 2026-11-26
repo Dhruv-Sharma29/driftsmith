@@ -21,7 +21,7 @@ Phases and exit checks are in [docs/PLAN.md](docs/PLAN.md). Status: `todo` · `w
 | 015 | Invariant tests I1–I7                        | 2     | todo   |       |
 | 016 | V2Writer                                     | 3     | todo   |       |
 | 017 | action.yml + example workflow                | 3     | todo   |       |
-| 018 | demo/seed.py                                 | 3     | todo   |       |
+| 018 | demo/seed.py                                 | 3     | done   |       |
 | 019 | README final + screenshots                   | 4     | todo   |       |
 | 020 | Record + upload demo video                   | 4     | todo   |       |
 | 021 | Public repo + submit by 4 PM IST             | 4     | todo   |       |

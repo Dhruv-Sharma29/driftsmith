@@ -147,6 +147,13 @@ Flagsmith has two incompatible write models, chosen per environment by
 | Segment overrides | create via `…/features/{id}/create-segment-override/`, update via full-body `PUT /features/featurestates/{id}/`, reorder via `feature-segments/update-priorities/`, delete via `DELETE feature-segments/{id}/` (TYPED values) | inside the same version payload |
 | Atomic per feature? | **No.** Several calls; a failure can leave a feature half-applied (the backup and verify steps cover this) | **Yes.** One version per feature |
 
+**Writers write only planned aspects (I2).** `desired` in a plan is the *whole* source
+`FlagState`, but a feature's `aspects` may be a subset: aspect filters, or ignore rules such
+as `api_base_url` value. v1 needs full-body PUTs (Q1), so a writer must build each request
+from the **current target state** and replace only the planned aspects from `desired`.
+Sending `desired` as it is would, for example, push staging's `api_base_url` into production
+when only `enabled` was planned. Test this case explicitly.
+
 `pick_writer(snapshot)` is a plain `if`. There is no registry or factory, because there are
 exactly two writers.
 

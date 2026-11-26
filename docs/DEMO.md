@@ -5,7 +5,7 @@ Every claim must be shown on screen.
 
 ## Seeded scenario (`demo/seed.py`)
 
-Project **Shop** on self-hosted Flagsmith, with environments `dev`, `staging`, `production`.
+Project **Shop** in a fresh org `Driftsmith Demo N` (one per `demo/seed.py` run, since self-hosted free allows 1 project per org), with environments `dev`, `staging`, `production`.
 Staging has been tested and is ready to ship. Production has drifted:
 
 | Feature | staging | production | Drift type |
