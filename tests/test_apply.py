@@ -1,0 +1,143 @@
+"""Safety invariants of `apply` (ARCHITECTURE §5) with a fake API. No network."""
+
+import copy
+import io
+import json
+
+import pytest
+
+from driftsmith import cli, plan as planmod
+from driftsmith.client import ApiError
+from driftsmith.diff import diff
+from driftsmith.model import Snapshot
+
+KEY, NOW = "env-key-production", "2026-11-27T10:00:00Z"
+
+
+def doc(env, flags):
+    """Minimal environment document. flags: {name: (fid, enabled, value)}."""
+    return {"api_key": f"env-key-{env}", "name": env, "project": {"id": 1, "segments": []},
+            "feature_states": [{"feature": {"id": fid, "name": n}, "enabled": en, "feature_state_value": v,
+                                "multivariate_feature_state_values": []} for n, (fid, en, v) in flags.items()]}
+
+
+STAGING = doc("staging", {"new_checkout": (1, True, None), "api_base_url": (2, True, "https://staging")})
+PROD = doc("production", {"new_checkout": (1, False, None), "api_base_url": (2, False, "https://prod")})
+
+
+class FakeApi:
+    def __init__(self, document, env_cr=None, project_cr=None):
+        self.document = copy.deepcopy(document)
+        self.env = {"id": 3, "project": 1, "api_key": KEY, "use_v2_feature_versioning": False,
+                    "minimum_change_request_approvals": env_cr}
+        self.project = {"id": 1, "name": "Shop", "minimum_change_request_approvals": project_cr}
+
+    def get(self, path):
+        return copy.deepcopy(self.document) if path.endswith("/document/") else self.env
+
+    def get_all(self, path):
+        return [self.project]
+
+
+class FakeWriter:
+    """Stands in for V1/V2Writer: records calls; optionally really changes the fake target."""
+
+    def __init__(self, api, effective=True, fail_on=None):
+        self.api, self.effective, self.fail_on, self.calls = api, effective, fail_on, []
+
+    def apply(self, current, desired, aspects):
+        self.calls.append((current.feature_name, tuple(aspects)))
+        if current.feature_name == self.fail_on:
+            raise ApiError("PUT", "/x/", 500, "boom")
+        if self.effective:
+            for fs in self.api.document["feature_states"]:
+                if fs["feature"]["name"] == current.feature_name:
+                    for a in aspects:
+                        fs["enabled" if a == "enabled" else "feature_state_value"] = getattr(desired, a)
+
+
+def make_plan(only=None):
+    src, tgt = Snapshot.from_document(STAGING), Snapshot.from_document(PROD)
+    ignore = lambda f, a: f == "api_base_url" and a == "value"
+    return planmod.build(src, tgt, diff(src, tgt, ignore=ignore), NOW, only)
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path):
+    def _run(api, plan=None, confirm=True, **writer_kw):
+        writer = FakeWriter(api, **writer_kw)
+        monkeypatch.setattr(cli, "pick_writer", lambda *a: writer)
+        out = io.StringIO()
+        code = cli.run_apply(plan or make_plan(), api, None, lambda p: confirm, out, tmp_path)
+        return code, writer, out.getvalue(), tmp_path
+    return _run
+
+
+def test_happy_path_verified_with_backup_and_audit(run):
+    api = FakeApi(PROD)
+    code, writer, out, state = run(api)
+    assert code == 0 and "VERIFIED" in out
+    assert writer.calls == [("api_base_url", ("enabled",)), ("new_checkout", ("enabled",))]
+    assert api.document["feature_states"][1]["feature_state_value"] == "https://prod"  # I2: ignored value kept
+    [backup] = (state / "backups").iterdir()
+    assert json.loads(backup.read_text())["document"]["name"] == "production"       # I5
+    audit = json.loads((state / "audit.jsonl").read_text())
+    assert audit["result"] == "VERIFIED" and {f["status"] for f in audit["features"]} == {"applied"}
+
+
+def test_stale_plan_refused_before_any_write_or_backup(run):  # I3
+    changed = doc("production", {"new_checkout": (1, False, None), "api_base_url": (2, True, "https://prod")})
+    with pytest.raises(cli.Refused, match="changed since"):
+        run(FakeApi(changed))
+
+
+def test_unrelated_change_does_not_make_plan_stale(run):
+    p = make_plan(only={"new_checkout"})
+    changed = doc("production", {"new_checkout": (1, False, None), "api_base_url": (2, True, "https://other")})
+    code, writer, _, _ = run(FakeApi(changed), plan=p)
+    assert code == 0 and writer.calls == [("new_checkout", ("enabled",))]
+
+
+@pytest.mark.parametrize("kw", [{"env_cr": 1}, {"project_cr": 0}])
+def test_change_request_environments_refused(run, kw, tmp_path):  # I4
+    with pytest.raises(cli.Refused, match="change-request"):
+        run(FakeApi(PROD, **kw))
+    assert not (tmp_path / "backups").exists()
+
+
+def test_not_confirmed_writes_nothing(run, tmp_path):
+    with pytest.raises(cli.Refused, match="not confirmed"):
+        run(FakeApi(PROD), confirm=False)
+    assert not (tmp_path / "backups").exists()
+
+
+def test_write_that_did_not_take_effect_is_a_mismatch(run):  # I6: a 200 is not proof
+    code, _, out, state = run(FakeApi(PROD), effective=False)
+    assert code == 1 and "MISMATCH" in out and "rollback.json" in out
+    assert json.loads((state / "audit.jsonl").read_text())["result"] == "MISMATCH"
+
+
+def test_stops_at_first_failure_and_reports_each_feature(run):
+    code, writer, out, state = run(FakeApi(PROD), fail_on="api_base_url")
+    assert code == 1 and "FAILED" in out
+    assert writer.calls == [("api_base_url", ("enabled",))]  # new_checkout never attempted
+    statuses = {f["name"]: f["status"] for f in json.loads((state / "audit.jsonl").read_text())["features"]}
+    assert statuses == {"api_base_url": "failed", "new_checkout": "not attempted"}
+
+
+def test_outputs_never_contain_the_api_key(run, monkeypatch):  # I7
+    monkeypatch.setenv("FLAGSMITH_API_KEY", "ser.super-secret-org-key")
+    _, _, out, state = run(FakeApi(PROD))
+    files = [p.read_text() for p in state.rglob("*") if p.is_file()]
+    assert all("super-secret" not in t for t in [out, *files, planmod.to_json(make_plan())])
+
+
+def test_cli_exit_codes(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FLAGSMITH_API_KEY", raising=False)
+    monkeypatch.delenv("FLAGSMITH_API_URL", raising=False)
+    assert cli.main(["diff", "a", "b"]) == 2                     # missing config -> usage error
+    monkeypatch.setenv("FLAGSMITH_API_URL", "http://x"); monkeypatch.setenv("FLAGSMITH_API_KEY", "k")
+    assert cli.main(["diff", "a", "b", "--aspects", "colour"]) == 2
+    (tmp_path / "p.json").write_text("{not json")
+    assert cli.main(["apply", "p.json", "--yes"]) == 2           # malformed plan

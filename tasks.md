@@ -17,9 +17,9 @@ Phases and exit checks are in [docs/PLAN.md](docs/PLAN.md). Status: `todo` · `w
 | 011 | plan.py: build, serialize, fingerprint       | 2     | done   |       |
 | 012 | V1Writer: enabled + value                    | 2     | done   |       |
 | 013 | V1Writer: MV weights + segment overrides     | 2     | done   |       |
-| 014 | apply: stale/CR refusal, backup, verify, audit | 2   | work   |       |
-| 015 | Invariant tests I1–I7                        | 2     | todo   |       |
-| 016 | V2Writer                                     | 3     | work   |       |
+| 014 | apply: stale/CR refusal, backup, verify, audit | 2   | done   |       |
+| 015 | Invariant tests I1–I7                        | 2     | done   |       |
+| 016 | V2Writer                                     | 3     | done   |       |
 | 017 | action.yml + example workflow                | 3     | work   |       |
 | 018 | demo/seed.py                                 | 3     | done   |       |
 | 019 | README final + screenshots                   | 4     | todo   |       |
