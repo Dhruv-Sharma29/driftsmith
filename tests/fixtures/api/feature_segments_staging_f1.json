@@ -1,0 +1,29 @@
+{
+ "count": 2,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "environment": 2,
+   "id": 3,
+   "is_feature_specific": false,
+   "is_system_segment": false,
+   "priority": 1,
+   "segment": 2,
+   "segment_managed_by": "",
+   "segment_name": "beta_testers",
+   "uuid": "5bdea5ff-8383-486f-a385-63699e9de277"
+  },
+  {
+   "environment": 2,
+   "id": 1,
+   "is_feature_specific": false,
+   "is_system_segment": false,
+   "priority": 2,
+   "segment": 1,
+   "segment_managed_by": "",
+   "segment_name": "vip_users",
+   "uuid": "f13d30fa-9d8d-4260-ab20-1f03705aa310"
+  }
+ ]
+}

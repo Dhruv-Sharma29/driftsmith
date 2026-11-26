@@ -1,0 +1,157 @@
+{
+ "allow_client_traits": true,
+ "api_key": "env-key-staging",
+ "feature_states": [
+  {
+   "django_id": 2,
+   "enabled": true,
+   "feature": {
+    "id": 1,
+    "name": "checkout_button_text",
+    "type": "STANDARD"
+   },
+   "feature_segment": null,
+   "feature_state_value": "Pay now",
+   "featurestate_uuid": "e3d69f54-5fc4-4756-8739-6a9038184143",
+   "multivariate_feature_state_values": []
+  },
+  {
+   "django_id": 5,
+   "enabled": true,
+   "feature": {
+    "id": 2,
+    "name": "pricing_page",
+    "type": "MULTIVARIATE"
+   },
+   "feature_segment": null,
+   "feature_state_value": "control",
+   "featurestate_uuid": "fe0abf1c-350a-4dd0-9b1d-4f2ff91b0d91",
+   "multivariate_feature_state_values": [
+    {
+     "id": 2,
+     "multivariate_feature_option": {
+      "id": 1,
+      "key": null,
+      "value": "variant_a"
+     },
+     "mv_fs_value_uuid": "261c4871-fc41-4e7d-b5fb-219163886ec4",
+     "percentage_allocation": 70.0
+    },
+    {
+     "id": 5,
+     "multivariate_feature_option": {
+      "id": 2,
+      "key": null,
+      "value": "variant_b"
+     },
+     "mv_fs_value_uuid": "a49550fe-e94e-4d80-8052-8b01afd61183",
+     "percentage_allocation": 30.0
+    }
+   ]
+  }
+ ],
+ "hide_disabled_flags": null,
+ "hide_sensitive_data": false,
+ "id": 2,
+ "identity_overrides": [],
+ "name": "staging",
+ "project": {
+  "enable_realtime_updates": false,
+  "hide_disabled_flags": false,
+  "id": 1,
+  "name": "Shop",
+  "organisation": {
+   "feature_analytics": false,
+   "id": 1,
+   "name": "Demo",
+   "persist_trait_data": true,
+   "stop_serving_flags": false
+  },
+  "segments": [
+   {
+    "feature_states": [
+     {
+      "django_id": 7,
+      "enabled": true,
+      "feature": {
+       "id": 1,
+       "name": "checkout_button_text",
+       "type": "STANDARD"
+      },
+      "feature_segment": {
+       "priority": 2
+      },
+      "feature_state_value": "VIP pay",
+      "featurestate_uuid": "81e42866-3154-409c-8079-d2a3e264153c",
+      "multivariate_feature_state_values": []
+     }
+    ],
+    "id": 1,
+    "name": "vip_users",
+    "rules": [
+     {
+      "conditions": [],
+      "rules": [
+       {
+        "conditions": [
+         {
+          "operator": "EQUAL",
+          "property_": "plan",
+          "value": "vip"
+         }
+        ],
+        "rules": [],
+        "type": "ANY"
+       }
+      ],
+      "type": "ALL"
+     }
+    ]
+   },
+   {
+    "feature_states": [
+     {
+      "django_id": 9,
+      "enabled": false,
+      "feature": {
+       "id": 1,
+       "name": "checkout_button_text",
+       "type": "STANDARD"
+      },
+      "feature_segment": {
+       "priority": 1
+      },
+      "feature_state_value": "Beta pay",
+      "featurestate_uuid": "0fc11b38-6959-4a05-922c-8fdf1cb22ab3",
+      "multivariate_feature_state_values": []
+     }
+    ],
+    "id": 2,
+    "name": "beta_testers",
+    "rules": [
+     {
+      "conditions": [],
+      "rules": [
+       {
+        "conditions": [
+         {
+          "operator": "EQUAL",
+          "property_": "beta",
+          "value": "true"
+         }
+        ],
+        "rules": [],
+        "type": "ANY"
+       }
+      ],
+      "type": "ALL"
+     }
+    ]
+   }
+  ],
+  "server_key_only_feature_ids": []
+ },
+ "updated_at": "2026-11-26T14:40:12.418355+00:00",
+ "use_identity_composite_key_for_hashing": true,
+ "use_identity_overrides_in_local_eval": true
+}
