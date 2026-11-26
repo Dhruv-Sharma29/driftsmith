@@ -1,4 +1,4 @@
-# Demo
+# 09 — Demo script
 
 Target: **under 3 minutes**. Judges score the problem, what we built, and how Flagsmith fits in.
 Every claim must be shown on screen.

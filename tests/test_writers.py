@@ -72,7 +72,7 @@ def test_v1_variants_use_full_put_with_mv_ids():
     src = flag("pricing_page", value="control", variants=[(1, 50.0), (2, 50.0)], fid=3)
     V1Writer(fc, ENV_ID, KEY).apply(cur, src, ["variants"])
     [(method, _, body)] = fc.writes
-    assert method == "PUT"  # PATCH silently drops weights (API.md Q1)
+    assert method == "PUT"  # PATCH silently drops weights (02-flagsmith-api Q1)
     assert body["multivariate_feature_state_values"] == [
         {"id": 9, "multivariate_feature_option": 1, "percentage_allocation": 50.0},
         {"id": 10, "multivariate_feature_option": 2, "percentage_allocation": 50.0}]

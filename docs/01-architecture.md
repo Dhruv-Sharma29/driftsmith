@@ -1,4 +1,4 @@
-# Architecture
+# 01 — Architecture
 
 > **Rules:** Reads are cheap and pure. Writes happen only through a reviewed plan.
 > Every write is checked afterwards.
@@ -88,7 +88,7 @@ fetch(tgt) ─┘
 `enabled | value | variants | segment_overrides`. Segment overrides are compared by segment
 ID, and each one is reported as `added`, `removed`, `changed`, or `reordered`. Order is
 compared by **rank** (0, 1, 2… after sorting by priority), never by the raw `priority`
-number, which Flagsmith doesn't normalize (API.md Q5).
+number, which Flagsmith doesn't normalize (02-flagsmith-api Q5).
 
 Exit codes: `0` no drift · `1` drift found · `2` usage or API error.
 

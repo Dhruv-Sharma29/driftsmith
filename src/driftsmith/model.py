@@ -1,7 +1,7 @@
-"""Normalized, frozen view of one Flagsmith environment (ARCHITECTURE §2).
+"""Normalized, frozen view of one Flagsmith environment (01-architecture §2).
 
 Pure: no I/O. `Snapshot.from_document` is the only code allowed to know Flagsmith's JSON
-shape (verified in docs/API.md, "Document shape").
+shape (verified in docs/02-flagsmith-api.md, "Document shape").
 """
 
 from collections.abc import Mapping

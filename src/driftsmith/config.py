@@ -1,4 +1,4 @@
-"""Ignore rules from .driftsmith.toml (ARCHITECTURE §6). Pure: parses text, never reads files."""
+"""Ignore rules from .driftsmith.toml (01-architecture §6). Pure: parses text, never reads files."""
 
 import tomllib
 from dataclasses import dataclass

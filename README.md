@@ -116,7 +116,7 @@ drift, promotes, then runs the action again and expects none.
   - **Unversioned environments:** full-body feature-state writes plus the segment-override endpoints.
 - **Respects approvals:** environments that require change requests are refused, never bypassed.
 
-Every endpoint and payload was verified against a live instance; see [docs/API.md](docs/API.md).
+Every endpoint and payload was verified against a live instance; see [docs/02-flagsmith-api.md](docs/02-flagsmith-api.md).
 That work turned up quirks that shaped the design, including:
 
 - `PATCH` on a feature state **returns 200 but silently drops multivariate weights**. This is
@@ -149,8 +149,7 @@ Each rule has a test in [`tests/test_apply.py`](tests/test_apply.py) and
 
 ## Docs
 
-[Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [API notes](docs/API.md) ·
-[Build plan](docs/PLAN.md) · [Demo script](docs/DEMO.md)
+**[start.md](start.md)** to run it · **[docs/](docs/README.md)** for the design record (charter, architecture, verified API notes, decisions, evaluation, risks, roadmap) · [live evidence](docs/evidence/live-run.txt)
 
 ## License
 

@@ -1,12 +1,12 @@
 # Tasks
 
-Phases and exit checks are in [docs/PLAN.md](docs/PLAN.md). Status: `todo` · `work` · `done` · `cut`.
+Phases and exit checks are in [PLAN.md](PLAN.md). Status: `todo` · `work` · `done` · `cut`.
 
 | #   | Task                                         | Phase | Status | Owner |
 | --- | -------------------------------------------- | ----- | ------ | ----- |
 | 001 | Self-hosted Flagsmith running in Docker      | 0     | done   |       |
 | 002 | Demo org/project/envs + org API key          | 0     | done   |       |
-| 003 | Verify every ❓ in docs/API.md                | 0     | done   |       |
+| 003 | Verify every ❓ in docs/02-flagsmith-api.md                | 0     | done   |       |
 | 004 | Capture env-document fixtures                | 0     | done   |       |
 | 005 | Repo scaffold: git, pyproject, pytest        | 0     | done   |       |
 | 006 | model.py: document → Snapshot                | 1     | done   |       |

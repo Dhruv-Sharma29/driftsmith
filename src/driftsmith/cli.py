@@ -124,7 +124,7 @@ def cmd_plan(args, api, out) -> int:
 
 
 def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = STATE_DIR) -> int:
-    """The apply pipeline (ARCHITECTURE §3). `api` reads; `writer_api` is the only writer."""
+    """The apply pipeline (01-architecture §3). `api` reads; `writer_api` is the only writer."""
     env = api.get(f"/api/v1/environments/{p.target_key}/")
     project = next(pr for pr in api.get_all("/api/v1/projects/") if pr["id"] == env["project"])
     before, doc = fetch(api, project, env)

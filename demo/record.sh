@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Walks the docs/DEMO.md shot list, pausing between shots so you can talk over each one.
+# Walks the docs/09-demo.md shot list, pausing between shots so you can talk over each one.
 # Needs: Flagsmith running (demo/docker-compose.yml), .env from demo/bootstrap.py.
 # Usage: bash demo/record.sh
 set -uo pipefail

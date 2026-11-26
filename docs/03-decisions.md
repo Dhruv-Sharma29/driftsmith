@@ -1,4 +1,4 @@
-# Decisions (ADRs)
+# 03 — Decisions (ADRs)
 
 Short records of each design choice: what we picked, why, and what would make us change it.
 

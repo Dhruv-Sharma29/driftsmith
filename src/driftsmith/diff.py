@@ -1,4 +1,4 @@
-"""Snapshot x Snapshot -> [Change]. Pure (ARCHITECTURE §3)."""
+"""Snapshot x Snapshot -> [Change]. Pure (01-architecture §3)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace

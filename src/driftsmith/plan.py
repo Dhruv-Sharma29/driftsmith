@@ -1,4 +1,4 @@
-"""Changes -> reviewable Plan, plus the target fingerprint (ARCHITECTURE §3, ADR-003). Pure.
+"""Changes -> reviewable Plan, plus the target fingerprint (01-architecture §3, ADR-003). Pure.
 
 A plan file is user input on the way back in, so `from_json` validates everything.
 Environment keys stored here are Flagsmith's client-side environment keys, never the

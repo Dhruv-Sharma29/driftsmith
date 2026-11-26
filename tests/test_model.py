@@ -24,7 +24,7 @@ def test_every_fixture_parses(name):
 
 def test_overrides_sorted_by_priority_with_raw_numbers_kept():
     banner = load("staging").flags["checkout_button_text"]
-    # staging fixture stores beta_testers@1, vip_users@2 (not normalized, API.md Q5)
+    # staging fixture stores beta_testers@1, vip_users@2 (not normalized, 02-flagsmith-api Q5)
     assert [(o.segment_name, o.priority) for o in banner.segment_overrides] == [("beta_testers", 1), ("vip_users", 2)]
     assert [o.value for o in banner.segment_overrides] == ["Beta pay", "VIP pay"]
     assert banner.segment_overrides[0].enabled is False

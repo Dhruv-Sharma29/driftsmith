@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Rules for any coding agent (Claude Code, Cursor, etc.) working in this repo. Read
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code.
+[docs/01-architecture.md](docs/01-architecture.md) before changing code.
 
 ## Non-negotiables
 
@@ -10,10 +10,10 @@ Rules for any coding agent (Claude Code, Cursor, etc.) working in this repo. Rea
 2. **Pure core stays pure.** `model.py`, `diff.py`, `plan.py`, `render.py` and `config.py` must
    not import `client`, do network calls, or read env vars.
 3. **Only `writers.py` sends non-GET requests**, and only from `apply`.
-4. **Never weaken a safety invariant** (ARCHITECTURE §5: stale-plan check, change-request
+4. **Never weaken a safety invariant** (01-architecture §5: stale-plan check, change-request
    refusal, backup, verify, no keys in output). If one blocks you, stop and ask.
-5. **Never code against an unverified API payload.** If [docs/API.md](docs/API.md) marks it ❓,
-   verify it against the local instance and update API.md first.
+5. **Never code against an unverified API payload.** If [docs/02-flagsmith-api.md](docs/02-flagsmith-api.md) marks it ❓,
+   verify it against the local instance and update docs/02-flagsmith-api.md first.
 6. **Secrets.** The API key comes only from `FLAGSMITH_API_KEY` or `.env`. Never write it to a
    plan, backup, audit log, fixture, test or commit. Scrub captured fixtures of keys.
 

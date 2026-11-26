@@ -1,7 +1,7 @@
-"""Write a desired flag state into one target environment (ARCHITECTURE §4).
+"""Write a desired flag state into one target environment (01-architecture §4).
 
 The only module that sends non-GET requests (AGENTS.md rule 3). Two strategies, chosen by
-the target's `use_v2_feature_versioning`. Every payload is verified in docs/API.md.
+the target's `use_v2_feature_versioning`. Every payload is verified in docs/02-flagsmith-api.md.
 """
 
 from dataclasses import replace
@@ -15,7 +15,7 @@ _DEFAULT_ASPECTS = {"enabled", "value", "variants"}
 def merge(current: FlagState, desired: FlagState, aspects) -> FlagState:
     """Target's current state with ONLY the planned aspects taken from `desired` (I2).
 
-    A plan's `desired` is the whole source flag, but full-body writes (API.md Q1) would
+    A plan's `desired` is the whole source flag, but full-body writes (02-flagsmith-api Q1) would
     otherwise also push unplanned or ignored aspects, e.g. staging's api_base_url value.
     """
     bad = set(aspects) - set(ASPECTS)
@@ -25,7 +25,7 @@ def merge(current: FlagState, desired: FlagState, aspects) -> FlagState:
 
 
 def typed(v) -> dict:
-    """Typed value object for override and v2 payloads (API.md: Value encoding)."""
+    """Typed value object for override and v2 payloads (02-flagsmith-api: Value encoding)."""
     if isinstance(v, bool):
         return {"type": "bool", "boolean_value": v}
     if isinstance(v, int):
@@ -57,7 +57,7 @@ class V1Writer:
         weights = dict(want.variants)
         mvs = [{**m, "percentage_allocation": weights.get(m["multivariate_feature_option"], m["percentage_allocation"])}
                for m in fs["multivariate_feature_state_values"]]
-        # Full-body PUT with a RAW value; PATCH silently drops MV weights (API.md Q1).
+        # Full-body PUT with a RAW value; PATCH silently drops MV weights (02-flagsmith-api Q1).
         self.c.write("PUT", f"/api/v1/environments/{self.env_key}/featurestates/{fs['id']}/", {
             "feature": fid, "environment": self.env_id, "enabled": want.enabled,
             "feature_state_value": want.value, "multivariate_feature_state_values": mvs,

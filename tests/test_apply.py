@@ -1,4 +1,4 @@
-"""Safety invariants of `apply` (ARCHITECTURE §5) with a fake API. No network."""
+"""Safety invariants of `apply` (01-architecture §5) with a fake API. No network."""
 
 import copy
 import io

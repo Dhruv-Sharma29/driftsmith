@@ -1,10 +1,10 @@
-"""Create the docs/DEMO.md drift scenario in a NEW organisation on the local instance.
+"""Create the docs/09-demo.md drift scenario in a NEW organisation on the local instance.
 
 Self-hosted free plan allows 1 project per org (MAX_PROJECTS_IN_FREE_PLAN), so each run
 makes a fresh org + project "Shop", mints an org API key for it and points .env at it.
 Nothing is deleted; the previous key is kept in .env as PREVIOUS_FLAGSMITH_API_KEY.
 Needs ../.env from demo/bootstrap.py. Run: python demo/seed.py
-Every endpoint and payload here is verified in docs/API.md.
+Every endpoint and payload here is verified in docs/02-flagsmith-api.md.
 """
 
 import argparse
@@ -95,7 +95,7 @@ def main():
                 "feature_state_value": fs["feature_state_value"],
                 "multivariate_feature_state_values": fs["multivariate_feature_state_values"]}
         weights = changes.pop("weights", None)
-        if weights:  # {option_value: pct}; full PUT, since PATCH drops weights (API.md Q1)
+        if weights:  # {option_value: pct}; full PUT, since PATCH drops weights (02-flagsmith-api Q1)
             opt = {o["id"]: o["string_value"] for o in f["multivariate_options"]}
             for m in body["multivariate_feature_state_values"]:
                 m["percentage_allocation"] = weights[opt[m["multivariate_feature_option"]]]

@@ -1,4 +1,4 @@
-# Flagsmith API surface
+# 02 — Flagsmith API surface
 
 Every endpoint driftsmith depends on. **All rows were verified on 2026-11-26 against a local
 self-hosted instance** (`demo/docker-compose.yml`, image `flagsmith/flagsmith:2.295.2`), using
