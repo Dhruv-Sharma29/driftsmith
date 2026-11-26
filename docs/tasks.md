@@ -1,6 +1,6 @@
 # Tasks
 
-Phases and exit checks are in [PLAN.md](PLAN.md). Status: `todo` · `work` · `done` · `cut`.
+Phases and exit checks are in [PLAN.md](../PLAN.md). Status: `todo` · `work` · `done` · `cut`.
 
 | #   | Task                                         | Phase | Status | Owner |
 | --- | -------------------------------------------- | ----- | ------ | ----- |

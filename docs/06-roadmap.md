@@ -1,6 +1,6 @@
 # 06 — Roadmap
 
-Phases are [PLAN.md](../PLAN.md)'s; [tasks.md](../tasks.md) is the task-level status of record.
+Phases are [PLAN.md](../PLAN.md)'s; [tasks.md](tasks.md) is the task-level status of record.
 
 ## Phases
 

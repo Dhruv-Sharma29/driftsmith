@@ -22,7 +22,7 @@ use them as reference. To run things, start with [start.md](../start.md).
 | 08 | [Implementation notes](08-implementation-notes.md) | Where the build departed from the plan, and why |
 | 09 | [Demo script](09-demo.md) | Seeded scenario and shot list for the video |
 
-Plan and progress: [PLAN.md](../PLAN.md) · Tasks: [tasks.md](../tasks.md) ·
+Plan and progress: [PLAN.md](../PLAN.md) · Tasks: [tasks.md](tasks.md) ·
 Live evidence: [evidence/live-run.txt](evidence/live-run.txt)
 
 ## The one-paragraph version
@@ -44,8 +44,8 @@ why every apply ends with verification.
 
 ## Status
 
-**20 of 21 plan tasks done** ([tasks.md](../tasks.md)).
-- 96 tests pass.
+**20 of 21 plan tasks done** ([tasks.md](tasks.md)).
+- 95 tests pass.
 - CI on GitHub is green, including an end-to-end job that starts self-hosted Flagsmith inside
   the runner (run `45851881770`).
 - [evidence/live-run.txt](evidence/live-run.txt) records the full story against the local

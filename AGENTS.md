@@ -20,7 +20,7 @@ Rules for any coding agent (Claude Code, Cursor, etc.) working in this repo. Rea
 ## Working
 
 - Python 3.11+. Run tests with `pytest -q`. All must pass before a task is marked `done` in
-  [tasks.md](tasks.md).
+  [docs/tasks.md](docs/tasks.md).
 - Every new branch in diff or writer logic gets a test. Writer tests use a fake transport;
   never hit the network from tests.
 - Keep the shortest working diff. No abstractions with one implementation, no config for

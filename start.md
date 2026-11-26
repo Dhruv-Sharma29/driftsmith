@@ -17,7 +17,7 @@ python3 -m venv .venv
 ## 2. Run the tests
 
 ```bash
-.venv/bin/pytest -q          # 96 tests, no network, < 1 s
+.venv/bin/pytest -q          # 95 tests, no network, < 1 s
 ```
 
 ## 3. See it work on self-hosted Flagsmith

@@ -9,7 +9,18 @@ description = "Find drift between Flagsmith environments and promote flags with 
 readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
+keywords = ["flagsmith", "feature-flags", "drift", "promotion", "devops", "cli"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Software Development :: Build Tools",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Dhruv-Sharma29/driftsmith"
+Documentation = "https://github.com/Dhruv-Sharma29/driftsmith/tree/main/docs"
+Issues = "https://github.com/Dhruv-Sharma29/driftsmith/issues"
 
 [project.optional-dependencies]
 dev = ["pytest"]

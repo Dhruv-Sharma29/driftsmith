@@ -1,170 +1,222 @@
 # driftsmith
 
-[![ci](https://github.com/Dhruv-Sharma29/driftsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Sharma29/driftsmith/actions/workflows/ci.yml)
+A command-line tool and GitHub Action that finds drift between Flagsmith environments,
+promotes the flags you choose through a **reviewed plan**, and then **re-reads the target to
+prove** the change took effect. Built for *Toggle Wars* (WeMakeDevs × Flagsmith),
+**Track 03: Build on Open Source Flagsmith**.
 
-**Find drift between Flagsmith environments, then promote the flags you choose with a plan you can review. driftsmith reads production back afterwards to prove the change took effect.**
+> **Status:** working end to end. 20 of 21 plan tasks are done; the demo video is pending.
+> It has been verified only on **self-hosted Flagsmith 2.295.2**; Flagsmith Cloud uses the same
+> API but wasn't run. It compares two environments within one project, and identity overrides
+> are out of scope. driftsmith is not affiliated with Flagsmith.
 
-Built for *Toggle Wars* (WeMakeDevs × Flagsmith), **Track 03: Build on Open Source Flagsmith**.
-Developed and verified against **self-hosted Flagsmith 2.295.2**.
+## Architecture
 
-```console
-$ driftsmith diff staging production --project Shop
-feature               aspect                         change     target now                   source has
---------------------  -----------------------------  ---------  ---------------------------  ---------------------------
-banner                segment_overrides              reordered  vip_users > beta_testers     beta_testers > vip_users
-checkout_button_text  value                          changed    "Buy"                        "Pay now"
-free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
-new_checkout          enabled                        changed    off                          on
-pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
-
-5 differences (1 ignored)
-
-$ driftsmith plan -i staging production --project Shop -o plan.json   # tick what to promote
-  1 [x] banner                segment_overrides  order vip_users > beta_testers -> beta_testers > vip_users
-  2 [ ] checkout_button_text  value              "Buy" -> "Pay now"
-  3 [x] free_shipping         segment_overrides  added vip_users
-  ...
-$ driftsmith apply plan.json
-backup: .driftsmith/backups/production-2026-11-26T144919Z.json
-  applied        banner  (segment_overrides)
-  ...
-VERIFIED: production now matches the plan (0 drift on planned features)
+```mermaid
+flowchart LR
+    SRC[(Source env<br/>e.g. staging)] -->|"GET …/document/"| SNAP
+    TGT[(Target env<br/>e.g. production)] -->|"GET …/document/"| SNAP
+    subgraph CORE[Pure core, no I/O]
+        direction LR
+        SNAP[Snapshot<br/>flags, MV weights,<br/>overrides by rank] --> DIFF[diff<br/>4 aspects]
+        IGN[.driftsmith.toml<br/>ignore rules] --> DIFF
+        DIFF --> SEL[plan -i<br/>pick features + aspects]
+        SEL --> PLAN[plan.json<br/>desired state +<br/>target fingerprint]
+    end
+    PLAN --> APPLY
+    subgraph APPLY[apply]
+        direction LR
+        STALE{target changed?<br/>needs approvals?} -->|no| BAK[backup] --> W[V1 or V2 writer<br/>planned aspects only]
+        W --> REREAD[re-read target] --> VER{zero drift?}
+    end
+    STALE -->|yes| REF[REFUSED<br/>nothing written]
+    VER -->|yes| OK[VERIFIED + audit log]
+    VER -->|no| MIS[MISMATCH + rollback command]
+    DIFF --> CI[GitHub Action<br/>read-only drift check]
 ```
 
-**Proof it works.** 96 tests, no network. Every push runs [CI](.github/workflows/ci.yml),
-which starts self-hosted Flagsmith in the runner, finds the seeded drift, promotes it, and
-checks it's gone. [`docs/evidence/live-run.txt`](docs/evidence/live-run.txt) records the full
-story on a live instance: a stale plan refused, a verified apply, a rollback, and the v2 path.
-Regenerate it with `bash demo/evidence.sh`.
+Components, the 7 safety rules and the data model: [docs/01-architecture.md](docs/01-architecture.md).
+Plan and progress: [PLAN.md](PLAN.md) · Tasks: [docs/tasks.md](docs/tasks.md)
 
-## The problem
+## What it shows (2026-11-26)
 
-A feature gets tuned in staging: its enabled state, value, multivariate weights, and segment
-overrides along with their **evaluation order**. Then someone has to repeat every one of those
-settings by hand in production. Flagsmith can show the differences, but it can't apply them:
+**On a live self-hosted Flagsmith, driftsmith found every planted kind of drift with no false
+positives. It refused a plan that went stale after review. And it left production in exactly
+the reviewed state on both of Flagsmith's write models, confirmed by reading production back.**
 
-| Existing option | What it can't do |
-|---|---|
-| Dashboard **Compare** page | Shows diffs only; nothing to apply |
-| Feature **import/export** | Whole environment at once, only `SKIP` or `OVERWRITE_DESTRUCTIVE`, no segment overrides |
-| `flagsmith environment clone` | Creates a *new* environment; can't update an existing one |
-| Terraform provider | Requires moving all flag management into Terraform first |
+Building it showed why the read-back matters. Flagsmith's `PATCH` returns `200 OK` while
+silently ignoring multivariate weights, so a tool that trusts the response would report a
+success that never happened.
 
-The request has been open since 2021:
-[Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), *"apply the state
-of one or more features from 1 environment to another."*
+### Diff: six planted differences, one per kind
+
+`demo/seed.py` builds staging and production with one difference of each kind.
+[`docs/evidence/live-run.txt`](docs/evidence/live-run.txt) §1 shows the real output:
+
+| Feature | Planted difference | `driftsmith diff` reports |
+| --- | --- | --- |
+| `new_checkout` | enabled on vs off | `enabled  changed  off → on` |
+| `checkout_button_text` | value | `value  changed  "Buy" → "Pay now"` |
+| `pricing_page` | multivariate weights | `variants  changed  variant_a=90% variant_b=10% → variant_a=50% variant_b=50%` |
+| `free_shipping` | segment override missing in prod | `segment_overrides [vip_users]  added` |
+| `banner` | same overrides, **opposite evaluation order** | `segment_overrides  reordered  vip_users > beta_testers → beta_testers > vip_users` |
+| `api_base_url` | value, intended per environment | `changed (ignored)` via `.driftsmith.toml` |
+
+Result: **5 differences (1 ignored), exit 1.** Raw override priority numbers that differ
+without the order changing are not reported as drift
+(`test_same_order_different_priority_numbers_is_not_drift`).
+
+### Promote: plan, refuse, apply, verify, roll back
+
+The same evidence file, §2–5. Each run seeds a fresh org, so the steps are independent of
+earlier runs:
+
+| Step | Result |
+| --- | --- |
+| `plan`, then someone edits production in the dashboard, then `apply` | `REFUSED: target 'production' changed since this plan was made. Nothing was written.` exit 1 |
+| Re-plan, `apply` on an unversioned (v1) environment | 5 features applied, **VERIFIED**; re-diff `No drift (1 ignored)`. The ignored `api_base_url` kept production's value |
+| `plan --from-snapshot <backup>` + `apply` (rollback) | VERIFIED; re-diff shows the pre-apply state again, including the dashboard edit |
+| `apply` on a v2 (versioned) environment | VERIFIED; each of the 5 planned features went from 1 to 2 published versions, and the unplanned `api_base_url` stayed at 1 |
+| `plan -i`, untick 2 of 5 rows, `apply` (separate live check; also `test_plan_interactive_writes_only_the_chosen_aspects`) | VERIFIED; re-diff shows exactly the 2 unticked drifts remaining |
+
+**CI:** every push starts self-hosted Flagsmith inside the GitHub runner. The run seeds the
+drift, the action fails on it, `apply` promotes it, and the action then passes
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml); latest run `45851881770`, green).
+
+### Three API quirks that would have shipped as silent bugs
+
+Every endpoint was verified against the live instance before code was written against it
+([docs/02-flagsmith-api.md](docs/02-flagsmith-api.md), 7 quirks in total):
+
+- **`PATCH` drops multivariate weights and still returns 200.** Writers send a full-body
+  `PUT`, and `apply` always re-reads before saying VERIFIED.
+- **Override priorities aren't normalized.** The same order can be stored as `0,1` or `1,2`.
+  Comparing raw numbers would show false drift wherever an override was ever deleted, so
+  driftsmith compares rank instead.
+- **Full-body writes carry everything.** A plan holds the whole source flag, so a naive writer
+  would push staging's *ignored* `api_base_url` into production. Writers merge only the planned
+  aspects onto the target's current state
+  (`test_v1_enabled_only_plan_keeps_targets_ignored_value`).
+
+### Why the existing options don't cover it
+
+| Option | Gap |
+| --- | --- |
+| Dashboard **Compare** page | Shows diffs; nothing to apply |
+| Feature import/export | Whole environment; `SKIP` or `OVERWRITE_DESTRUCTIVE`; no segment overrides |
+| `flagsmith environment clone` | Creates a *new* environment |
+| Terraform provider | Only after all flag management moves into Terraform |
+
+The request has been open since 2021 as
+[Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542). A maintainer
+there suggested *"perhaps a list of checkboxes"* for value, enabled state, multivariate rules
+and segment overrides; that is what `plan -i` does.
 
 ### Compared with FlagLens
 
 [FlagLens](https://github.com/mrjack-star/FlagLens) is another drift tool for self-hosted
-Flagsmith. They solve different halves of the problem. This comparison is based on the
-FlagLens README as of 2026-11-26:
+Flagsmith. This comparison is based on its README as of 2026-11-26:
 
 | | FlagLens | driftsmith |
-|---|---|---|
-| Compares enabled state and value | ✓ | ✓ |
-| Flags that exist in only one environment | ✓ | ✓ (reported; not promotable, because features are project-level) |
-| Multivariate weights | — | ✓ |
-| Segment overrides | — | ✓ added, removed, changed, and **evaluation order** |
-| Intended differences | — | `.driftsmith.toml` ignore rules |
-| Fixes the drift | — (read-only by design) | reviewed plan → apply → re-read and verify, with backup and rollback |
-| Choose what to promote, per aspect | — | `plan -i` checkbox list (as suggested on #542) |
-| Runs in CI | — | GitHub Action, exit codes, Markdown job summary |
-| Live dashboard with change history | ✓ refreshes every 30 s and records changes | — (CLI; the Flagsmith dashboard has a Compare page) |
-| Credentials needed | Public client-side SDK keys only | Organisation API key (reads the full environment document, and writes) |
+| --- | --- | --- |
+| Enabled state and value; flags in only one environment | ✓ | ✓ |
+| Multivariate weights; segment overrides and their order | — | ✓ |
+| Ignore rules for intended differences | — | ✓ |
+| Fixes drift (plan → apply → verify, backup, rollback) | — (read-only by design) | ✓ |
+| Choose what to promote, per aspect | — | ✓ `plan -i` |
+| CI check | — | ✓ GitHub Action |
+| Live dashboard with change history | ✓ refreshes every 30 s | — (CLI) |
+| Credentials | Public SDK keys only | Organisation API key |
 
-Pick FlagLens to *watch* two environments with the lowest possible privilege. Pick driftsmith
-to *fix* drift safely, including the overrides and weights that decide who sees what.
+Choose FlagLens to *watch* two environments with the least access, and driftsmith to *fix*
+drift safely.
 
-## What it does
+## Commands
 
-| Command | |
-|---|---|
-| `diff SRC TGT` | Compares enabled state, value, multivariate weights and segment overrides, including their order, compared by rank. Output is a table, Markdown or JSON. Exits `1` on drift, so it works in CI. |
-| `plan SRC TGT -o plan.json` | Saves the selected changes plus a SHA-256 **fingerprint** of the target to a JSON file you can review. `--feature X` limits the plan; `--aspects` narrows it to specific aspects. |
-| `plan -i SRC TGT` | **Pick what to promote** from a checkbox list: one row per feature and aspect (enabled, value, multivariate weights, segment overrides), as a Flagsmith maintainer suggested on #542. Toggle rows by number and press Enter. Only what you keep goes into the plan. |
-| `apply plan.json` | Refuses if the target changed after the plan was made. Refuses environments that require change requests. Asks you to type the environment name to confirm. Backs up the target, writes **only the planned aspects**, then re-reads the target and confirms zero drift before it reports `VERIFIED`. Every run is appended to `.driftsmith/audit.jsonl`. |
-| `plan --from-snapshot BACKUP TGT` | Rollback: builds a plan from a backup, then goes through the same review, apply and verify steps. |
-| GitHub Action | A read-only drift check that writes a Markdown report to the job summary. [Example workflow](docs/examples/drift-check.yml) |
+| Command | What it does |
+| --- | --- |
+| `diff SRC TGT` | Enabled state, value, multivariate weights and segment overrides, with override order compared by rank. Output as a table, `--format md` or `--format json`. Exit `1` on drift |
+| `plan SRC TGT -o plan.json` | Saves the changes plus a SHA-256 fingerprint of the target. `--feature X` and `--aspects a,b` narrow it |
+| `plan -i SRC TGT` | Checkbox list, one row per feature and aspect, all ticked; toggle by number; Enter writes the plan |
+| `apply plan.json` | Refuses a stale plan or an environment that needs approvals. Asks you to type the environment name to confirm. Backs up, writes only the planned aspects, re-reads, and reports VERIFIED or MISMATCH. Appends to `.driftsmith/audit.jsonl` |
+| `plan --from-snapshot BACKUP TGT` | Rollback, through the same review → apply → verify path |
+| GitHub Action (`action.yml`) | Read-only `diff` in CI, with a Markdown report in the job summary and output `drift=true/false`. [Example workflow](docs/examples/drift-check.yml) |
 
-Intended differences, such as per-environment URLs, go in `.driftsmith.toml`:
+Intended differences go in `.driftsmith.toml`:
 
 ```toml
 [[ignore]]
 feature = "api_base_url"
-aspects = ["value"]   # still reports it if the flag is turned off in one environment
+aspects = ["value"]   # still reported if the flag is off in one environment
 ```
 
-## Install
+## Run it
 
-Requires Python 3.11+. It has no runtime dependencies.
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Python 3.11+, no runtime deps
+.venv/bin/pytest -q                                          # 95 tests: diff, plan, writers, safety rules, selection
+docker compose -p driftsmith -f demo/docker-compose.yml up -d  # self-hosted Flagsmith 2.295.2 + Postgres
+python3 demo/bootstrap.py                                    # local admin, org, API key -> .env (gitignored)
+python3 demo/seed.py                                         # fresh org, project "Shop", 6 planted differences
+.venv/bin/driftsmith diff staging production --project Shop --config demo/.driftsmith.toml
+.venv/bin/driftsmith plan -i staging production --project Shop --config demo/.driftsmith.toml -o plan.json
+.venv/bin/driftsmith apply plan.json                         # type "production" to confirm
+bash demo/evidence.sh                                        # regenerate docs/evidence/live-run.txt
+```
+
+Troubleshooting and how to read the output: [start.md](start.md).
+
+### On your own Flagsmith
 
 ```bash
 pipx install git+https://github.com/Dhruv-Sharma29/driftsmith
-export FLAGSMITH_API_URL=http://localhost:8000      # self-hosted, or https://api.flagsmith.com
-export FLAGSMITH_API_KEY=...                        # organisation API key (or put both in ./.env)
-driftsmith diff staging production --project "My Project"
+export FLAGSMITH_API_URL=https://flagsmith.example.com   # or https://api.flagsmith.com
+export FLAGSMITH_API_KEY=...                            # organisation API key (or put both in ./.env)
+driftsmith diff staging production --project "Your Project"
 ```
 
-## Try the full demo on self-hosted Flagsmith (about 3 minutes)
+### Safety rules
 
-```bash
-git clone https://github.com/Dhruv-Sharma29/driftsmith && cd driftsmith
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-docker compose -p driftsmith -f demo/docker-compose.yml up -d   # Flagsmith 2.295.2 + Postgres
-python demo/bootstrap.py     # local admin, org, API key -> .env (gitignored)
-python demo/seed.py          # project "Shop" with planted drift between staging and production
-.venv/bin/driftsmith diff staging production --project Shop --config demo/.driftsmith.toml
-```
-
-CI does the same thing on every push: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-starts self-hosted Flagsmith inside the runner, seeds the drift, runs the action and expects
-drift, promotes, then runs the action again and expects none.
-
-## How it uses Flagsmith
-
-- **Reads:** one `GET /api/v1/environments/{key}/document/` call per environment. This is the
-  same document SDKs use for local evaluation, so the diff reflects what clients actually see.
-- **Writes, picked per environment:**
-  - **v2 feature versioning:** one published version per feature, atomic.
-  - **Unversioned environments:** full-body feature-state writes plus the segment-override endpoints.
-- **Respects approvals:** environments that require change requests are refused, never bypassed.
-
-Every endpoint and payload was verified against a live instance; see [docs/02-flagsmith-api.md](docs/02-flagsmith-api.md).
-That work turned up quirks that shaped the design, including:
-
-- `PATCH` on a feature state **returns 200 but silently drops multivariate weights**. This is
-  why `apply` never trusts a write response and always re-reads to verify.
-- Segment override `priority` numbers aren't normalized: the same order can be stored as
-  `0,1` or `1,2`. The diff compares rank so it doesn't report false drift.
-
-## Safety model
-
-| Rule | How |
-|---|---|
+| Rule | How it's enforced |
+| --- | --- |
 | `diff` and `plan` can't write | The client is read-only by type |
-| A stale plan is refused | Target fingerprint is checked before any write |
-| Approvals are never bypassed | Change-request environments are refused |
-| Only planned aspects are written | Merged onto the target's current state, so an ignored value never leaks to production |
+| A stale plan is refused | The target fingerprint is checked before any write or backup |
+| Approvals are never bypassed | Environments or projects that require change requests are refused |
+| Only planned aspects are written | Merged onto the target's current state |
 | A backup is taken before the first write | `.driftsmith/backups/` |
-| Success means verified | Target is re-read; anything left over is reported as `MISMATCH` (exit 1) |
-| Keys never leak | API key is never written to plans, backups, audit log or error messages |
+| Success means verified | Re-read; anything left over is `MISMATCH`, exit 1 |
+| Keys never leak | Never in plans, backups, the audit log or error messages |
 
-Each rule has a test in [`tests/test_apply.py`](tests/test_apply.py) and
-[`tests/test_writers.py`](tests/test_writers.py).
+Each rule has a test in [`tests/test_apply.py`](tests/test_apply.py),
+[`tests/test_writers.py`](tests/test_writers.py) or [`tests/test_interactive.py`](tests/test_interactive.py).
 
 ## Limitations
 
-- Compares environments **within one project**. Cross-project comparison is not built.
-- Identity overrides are out of scope, because they belong to individual users.
+- Verified on self-hosted 2.295.2 only. Cloud and change-request environments were not run
+  live; the change-request refusal is unit-tested.
+- Largest live run: 6 features and 2 segments. Pagination is implemented and unit-tested but
+  wasn't tried on hundreds of flags.
+- One project at a time. Identity overrides are out of scope.
 - Multivariate weights on individual segment overrides are not compared yet.
-- On unversioned environments a feature is written in several calls, so it isn't atomic.
-  A partial failure is reported per feature, with the backup path to roll back from.
+- On unversioned environments a feature is written in several calls, so it isn't atomic. A
+  partial failure is reported per feature, with the backup path to roll back from.
+- No measured "time saved" figure yet.
 
 ## Docs
 
-**[start.md](start.md)** to run it · **[docs/](docs/README.md)** for the design record (charter, architecture, verified API notes, decisions, evaluation, risks, roadmap) · [live evidence](docs/evidence/live-run.txt)
+Start with [start.md](start.md) to run it. The design record is in [docs/](docs/README.md):
 
-## License
+| # | Doc | What it settles |
+| --- | --- | --- |
+| 00 | [Charter](docs/00-charter.md) | Problem, scope, success criteria |
+| 01 | [Architecture](docs/01-architecture.md) | Pure core, I/O shell, diff → plan → apply, safety rules |
+| 02 | [Flagsmith API](docs/02-flagsmith-api.md) | Every endpoint, verified live; the 7 quirks |
+| 03 | [Decisions](docs/03-decisions.md) | ADR-000 to ADR-010 |
+| 04 | [Evaluation](docs/04-evaluation.md) | Tests, live and CI results, what they don't show |
+| 05 | [Risks](docs/05-risks.md) | Product and delivery risks, claim hygiene |
+| 06 | [Roadmap](docs/06-roadmap.md) | Phase status with evidence, what's next |
+| 07 | [Learning checklist](docs/07-learning-checklist.md) | What each team member must be able to explain |
+| 08 | [Implementation notes](docs/08-implementation-notes.md) | Where the code departs from the plan |
+| 09 | [Demo script](docs/09-demo.md) | Seeded scenario and video shot list |
 
 BSD-3-Clause, the same license as Flagsmith.

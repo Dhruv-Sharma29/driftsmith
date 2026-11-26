@@ -17,7 +17,7 @@ planned state on both Flagsmith write models?
 | Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt) |
 | Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45851881770` |
 
-96 tests total, all passing (`pytest -q`). None of them touch the network.
+95 tests total, all passing (`pytest -q`). None of them touch the network.
 
 ## The seeded scenario
 
