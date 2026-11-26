@@ -52,3 +52,9 @@ def test_real_documents_diff_end_to_end():
     assert ("pricing_page", "variants", "changed") in got
     assert ("checkout_button_text", "value", "changed") in got
     assert ("checkout_button_text", "segment_overrides", "added") in got
+
+
+def test_variant_labels_from_document():
+    from driftsmith.model import variant_labels
+    d = json.loads((FIX / "doc_staging.json").read_text())
+    assert variant_labels(d) == {1: "variant_a", 2: "variant_b"}

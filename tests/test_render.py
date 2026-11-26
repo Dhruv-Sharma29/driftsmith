@@ -51,3 +51,7 @@ def test_json_round_trips_nested_values():
 def test_fmt_override_and_variants():
     assert render.fmt(ov(1, 0, False, "x")) == 'vip_users: off, "x"'
     assert render.fmt(((10, 50.0), (11, 50.0))) == "#10=50% #11=50%"
+
+
+def test_variant_labels_used_when_given():
+    assert render.fmt(((10, 50.0), (11, 50.0)), {10: "variant_a"}) == "variant_a=50% #11=50%"

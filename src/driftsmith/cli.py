@@ -11,7 +11,7 @@ from pathlib import Path
 from . import __version__, config, plan as planmod, render
 from .client import ApiError, Client
 from .diff import ASPECTS, diff, has_drift
-from .model import Snapshot
+from .model import Snapshot, variant_labels
 from .writers import merge, pick_writer
 
 STATE_DIR = Path(".driftsmith")
@@ -84,15 +84,16 @@ def now() -> str:
 
 def cmd_diff(args, api, out) -> int:
     project = find_project(api, args.project)
-    src, _ = fetch(api, project, find_env(api, project, args.source))
-    tgt, _ = fetch(api, project, find_env(api, project, args.target))
+    src, sdoc = fetch(api, project, find_env(api, project, args.source))
+    tgt, tdoc = fetch(api, project, find_env(api, project, args.target))
     changes = diff(src, tgt, args.aspects, load_ignore(args.config))
+    labels = variant_labels(sdoc) | variant_labels(tdoc)
     if args.format == "json":
         print(render.to_json(changes), file=out)
     elif args.format == "md":
-        print(render.markdown(changes, args.source, args.target, args.show_ignored), file=out)
+        print(render.markdown(changes, args.source, args.target, args.show_ignored, labels), file=out)
     else:
-        print(render.table(changes, args.show_ignored), file=out)
+        print(render.table(changes, args.show_ignored, labels), file=out)
     return 1 if has_drift(changes) else 0
 
 
@@ -109,14 +110,15 @@ def cmd_plan(args, api, out) -> int:
             raise ValueError("usage: driftsmith plan SOURCE TARGET -o plan.json")
         src, _ = fetch(api, project, find_env(api, project, args.envs[0]))
         target_name = args.envs[1]
-    tgt, _ = fetch(api, project, find_env(api, project, target_name))
+    tgt, tdoc = fetch(api, project, find_env(api, project, target_name))
     changes = diff(src, tgt, args.aspects, load_ignore(args.config))
     p = planmod.build(src, tgt, changes, now(), set(args.feature) if args.feature else None)
     for c in changes:
         if c.aspect == "feature" and not c.ignored:
             print(f"warning: {c.feature!r} exists in only one environment; not promotable", file=sys.stderr)
     Path(args.output).write_text(planmod.to_json(p) + "\n")
-    print(render.table([c for c in changes if any(f.feature_name == c.feature for f in p.features)]), file=out)
+    print(render.table([c for c in changes if any(f.feature_name == c.feature for f in p.features)],
+                       labels=variant_labels(tdoc)), file=out)
     print(f"\nplan: {len(p.features)} feature(s) -> {args.output}  (review it, then: driftsmith apply {args.output})", file=out)
     return 0
 

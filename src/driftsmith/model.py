@@ -62,3 +62,9 @@ class Snapshot:
             )
         return cls(doc["project"]["id"], doc["api_key"], doc["name"], flags,
                    v2_versioning, requires_change_requests)
+
+
+def variant_labels(doc: dict) -> dict[int, str]:
+    """Multivariate option id -> its value, for readable output ("variant_a=50%")."""
+    return {m["multivariate_feature_option"]["id"]: str(m["multivariate_feature_option"]["value"])
+            for fs in doc["feature_states"] for m in fs["multivariate_feature_state_values"]}

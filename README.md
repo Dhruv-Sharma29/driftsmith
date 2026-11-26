@@ -13,7 +13,7 @@ banner                segment_overrides              reordered  vip_users > beta
 checkout_button_text  value                          changed    "Buy"                     "Pay now"
 free_shipping         segment_overrides [vip_users]  added      -                         vip_users: on, "free"
 new_checkout          enabled                        changed    off                       on
-pricing_page          variants                       changed    #3=90% #4=10%             #3=50% #4=50%
+pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
 
 5 differences (1 ignored)
 

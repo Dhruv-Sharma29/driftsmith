@@ -9,7 +9,7 @@ from .model import FlagState, SegmentOverride
 HEADERS = ("feature", "aspect", "change", "target now", "source has")
 
 
-def fmt(v: object) -> str:
+def fmt(v: object, labels: dict[int, str] | None = None) -> str:
     if v is None:
         return "-"
     if isinstance(v, bool):
@@ -21,18 +21,19 @@ def fmt(v: object) -> str:
     if isinstance(v, list):  # reordered: segment names in evaluation order
         return " > ".join(v) or "-"
     if isinstance(v, tuple):  # variants: (option_id, percentage)
-        return " ".join(f"#{oid}={pct:g}%" for oid, pct in v) or "none"
+        labels = labels or {}
+        return " ".join(f"{labels.get(oid, f'#{oid}')}={pct:g}%" for oid, pct in v) or "none"
     return json.dumps(v)
 
 
-def _rows(changes: list[Change], show_ignored: bool) -> list[tuple[str, ...]]:
+def _rows(changes: list[Change], show_ignored: bool, labels=None) -> list[tuple[str, ...]]:
     rows = []
     for c in changes:
         if c.ignored and not show_ignored:
             continue
         aspect = f"{c.aspect} [{c.segment}]" if c.segment else c.aspect
         kind = f"{c.kind} (ignored)" if c.ignored else c.kind
-        rows.append((c.feature, aspect, kind, fmt(c.before), fmt(c.after)))
+        rows.append((c.feature, aspect, kind, fmt(c.before, labels), fmt(c.after, labels)))
     return rows
 
 
@@ -43,8 +44,8 @@ def summary(changes: list[Change]) -> str:
     return head + (f" ({ignored} ignored)" if ignored else "")
 
 
-def table(changes: list[Change], show_ignored: bool = False) -> str:
-    rows = _rows(changes, show_ignored)
+def table(changes: list[Change], show_ignored: bool = False, labels=None) -> str:
+    rows = _rows(changes, show_ignored, labels)
     if not rows:
         return summary(changes)
     widths = [max(len(r[i]) for r in [HEADERS, *rows]) for i in range(len(HEADERS))]
@@ -52,9 +53,9 @@ def table(changes: list[Change], show_ignored: bool = False) -> str:
     return "\n".join([line(HEADERS), line(tuple("-" * w for w in widths)), *map(line, rows), "", summary(changes)])
 
 
-def markdown(changes: list[Change], source: str, target: str, show_ignored: bool = False) -> str:
+def markdown(changes: list[Change], source: str, target: str, show_ignored: bool = False, labels=None) -> str:
     out = [f"### Flag drift: `{source}` → `{target}`", ""]
-    rows = _rows(changes, show_ignored)
+    rows = _rows(changes, show_ignored, labels)
     if rows:
         esc = lambda s: s.replace("|", "\\|")
         out += ["| " + " | ".join(h.capitalize() for h in HEADERS) + " |", "|" + "---|" * len(HEADERS)]
