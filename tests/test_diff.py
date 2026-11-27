@@ -90,3 +90,10 @@ def test_output_sorted_by_feature_name():
     s = snap("s", flag("zeta", True), flag("alpha", True))
     p = snap("p", flag("zeta", False), flag("alpha", False))
     assert [c.feature for c in diff(s, p)] == ["alpha", "zeta"]
+
+
+def test_override_weights_only_is_a_change():
+    s = flag("pricing", overrides=[ov(1, 0, True, "control", [(10, 30.0), (11, 70.0)])])
+    t = flag("pricing", overrides=[ov(1, 0, True, "control", [(10, 50.0), (11, 50.0)])])
+    [c] = diff(snap("s", s), snap("p", t))
+    assert (c.aspect, c.kind, c.segment) == ("segment_overrides", "changed", "vip_users")

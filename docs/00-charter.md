@@ -60,7 +60,7 @@ segment overrides. `plan --interactive` does exactly that.
 
 | # | Criterion (MUST) | Where it's shown |
 | --- | --- | --- |
-| S1 | `diff` finds every planted drift with no false positives, including an override reorder and a multivariate weight change | `evidence/live-run.txt` §1: 5 found + 1 ignored, which matches the 6 planted in `demo/seed.py` |
+| S1 | `diff` finds every planted drift with no false positives, including an override reorder and multivariate weight changes (environment default and per-override) | `evidence/live-run.txt` §1: 6 found + 1 ignored, which matches the 7 planted in `demo/seed.py` |
 | S2 | Raw priority numbers that differ without an order change are not drift | `test_same_order_different_priority_numbers_is_not_drift` |
 | S3 | A plan made before someone else edits the target is refused, with nothing written | `test_stale_plan_refused_before_any_write_or_backup`; `evidence/live-run.txt` §2 |
 | S4 | Apply writes only planned aspects; an ignored value never reaches the target | `test_v1_enabled_only_plan_keeps_targets_ignored_value`, `test_happy_path_verified_with_backup_and_audit` |

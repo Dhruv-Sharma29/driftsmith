@@ -47,7 +47,9 @@ project.segments[]                    # segment overrides live HERE
 |---|---|---|
 | Environment default: enabled, value, MV weights | `PUT /api/v1/environments/{api_key}/featurestates/{fs_id}/` `{feature, environment, enabled, feature_state_value: <RAW>, multivariate_feature_state_values: [{id, multivariate_feature_option, percentage_allocation}]}` | ⚠️ |
 | Create override | `POST /api/v1/environments/{api_key}/features/{feature_id}/create-segment-override/` `{feature_segment: {segment, priority}, enabled, feature_state_value: <TYPED>}` | ✅ |
+| Create override with its own MV weights | same, plus `multivariate_feature_state_values: [{multivariate_feature_option, percentage_allocation}]` (no `id`) | ✅ 2026-11-27 |
 | Update override enabled/value | `PUT /api/v1/features/featurestates/{override_fs_id}/` `{feature, environment, feature_segment: <fs-seg id>, enabled, feature_state_value: <TYPED>}` | ⚠️ |
+| Update override MV weights | same `PUT`, plus `multivariate_feature_state_values` with or without row `id`s (rows are matched by option). Leaving the key out keeps the weights | ✅ 2026-11-27 |
 | Reorder overrides | `POST /api/v1/features/feature-segments/update-priorities/` `[{id, priority}, ...]` | ✅ |
 | Delete override | `DELETE /api/v1/features/feature-segments/{feature_segment_id}/` → 204 | ✅ |
 
@@ -76,6 +78,7 @@ POST /api/v1/environments/{env_id}/features/{feature_id}/versions/
 | Environment default update (enabled, value) | ✅ |
 | MV weights inside `feature_states_to_update` (no `id` needed) | ✅ |
 | Create, update and delete overrides in the same version | ✅ |
+| Override MV weights inside `feature_states_to_create` / `_update` (no `id`); key left out keeps them, `[]` removes the rows | ✅ 2026-11-27 |
 | `segment_ids_to_delete_overrides` takes **segment** ids (not feature-segment ids) | ✅ |
 | Switch environment to v2: `POST /api/v1/environments/{api_key}/enable-v2-versioning/` → 202, done in ~4 s | ✅ |
 
@@ -99,6 +102,7 @@ Typed objects sent to the v1 environment-default PUT are **rejected with 400**.
 | Q5 | Override `priority` numbers aren't normalized. After deletes and re-adds, the same order can be stored as `0,1` or `1,2` | Diff compares override **rank**, not the raw priority |
 | Q6 | The document has no feature-segment id | v1 writer looks ids up via `feature-segments/?environment=&feature=` |
 | Q7 | Earlier writes can leave a stale typed field behind (e.g. `integer_value: 42` on a unicode state) | Read values only through the document, which resolves the active type |
+| Q8 | v1 can't delete an override's MV weight rows: `PUT` with `[]` sets each row to 0%. v2 `[]` deletes them | A 0% option is never served, so the model drops 0% rows and both read as "no weights". Writers send 0% for options the plan doesn't have, so a partial list can't leave an old weight behind (`tests/fixtures/doc_mv_v1.json`) |
 
 ## Not used, but checked (prior art)
 

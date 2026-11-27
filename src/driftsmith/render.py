@@ -15,7 +15,8 @@ def fmt(v: object, labels: dict[int, str] | None = None) -> str:
     if isinstance(v, bool):
         return "on" if v else "off"
     if isinstance(v, SegmentOverride):
-        return f"{v.segment_name}: {fmt(v.enabled)}, {json.dumps(v.value)}"
+        weights = f" ({fmt(v.variants, labels)})" if v.variants else ""
+        return f"{v.segment_name}: {fmt(v.enabled)}, {json.dumps(v.value)}{weights}"
     if isinstance(v, FlagState):
         return "present"
     if isinstance(v, list):  # reordered: segment names in evaluation order
@@ -33,8 +34,18 @@ def _rows(changes: list[Change], show_ignored: bool, labels=None) -> list[tuple[
             continue
         aspect = f"{c.aspect} [{c.segment}]" if c.segment else c.aspect
         kind = f"{c.kind} (ignored)" if c.ignored else c.kind
-        rows.append((c.feature, aspect, kind, fmt(c.before, labels), fmt(c.after, labels)))
+        if c.kind == "changed" and isinstance(c.after, SegmentOverride):
+            rows.append((c.feature, aspect, kind, *_override_delta(c.before, c.after, labels)))
+        else:
+            rows.append((c.feature, aspect, kind, fmt(c.before, labels), fmt(c.after, labels)))
     return rows
+
+
+def _override_delta(before: SegmentOverride, after: SegmentOverride, labels) -> tuple[str, str]:
+    """Only the fields that differ; the segment is already in the aspect column."""
+    fields = [f for f in ("enabled", "value", "variants")
+              if (getattr(before, f), type(getattr(before, f))) != (getattr(after, f), type(getattr(after, f)))]
+    return tuple(", ".join(fmt(getattr(o, f), labels) for f in fields) for o in (before, after))
 
 
 def summary(changes: list[Change]) -> str:

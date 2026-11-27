@@ -17,6 +17,7 @@ class SegmentOverride:
     priority: int  # lower = evaluated first
     enabled: bool
     value: Value
+    variants: tuple[tuple[int, float], ...] = ()  # (mv_option_id, percentage), sorted, no 0% rows
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,12 @@ class Snapshot:
             for fs in seg["feature_states"]:
                 overrides.setdefault(fs["feature"]["id"], []).append(SegmentOverride(
                     seg["id"], seg["name"], fs["feature_segment"]["priority"],
-                    fs["enabled"], fs["feature_state_value"]))
+                    fs["enabled"], fs["feature_state_value"],
+                    # v1 can't delete an override's weight rows, only zero them (02-flagsmith-api Q8);
+                    # a 0% option is never served, so it is the same as no row.
+                    tuple(sorted((m["multivariate_feature_option"]["id"], float(m["percentage_allocation"]))
+                                 for m in fs["multivariate_feature_state_values"]
+                                 if float(m["percentage_allocation"])))))
         flags = {}
         for fs in doc["feature_states"]:
             f = fs["feature"]

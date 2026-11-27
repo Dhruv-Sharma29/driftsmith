@@ -28,7 +28,7 @@ show diff staging production --show-ignored > "$T/diff.txt"
   expect eof") | clean > "$T/raw-i.txt"
 {
   echo '$ driftsmith plan -i staging production -o plan.json'
-  echo '  …   (all 5 rows start ticked; typed: 2 5)'
+  echo '  …   (every row starts ticked; typed: 2 5)'
   awk '/^ *1 \[/{n++} n==2' "$T/raw-i.txt" | awk '/selected\./{print; exit} {print}'
   echo 'Toggle numbers (e.g. 2 4), a = all, n = none, Enter = write plan, q = quit: ⏎'
   grep '^plan:' "$T/raw-i.txt"

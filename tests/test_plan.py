@@ -96,3 +96,14 @@ def test_tampered_or_broken_plan_rejected(mutate, msg):
 def test_not_json_rejected():
     with pytest.raises(ValueError, match="not valid JSON"):
         plan.from_json("{nope")
+
+
+def test_override_weights_round_trip_and_old_plans_still_parse():
+    s = snap("s", flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 30.0), (11, 70.0)])], fid=9))
+    t = snap("p", flag("pricing", overrides=[ov(1, 0, True, "c")], fid=9))
+    p = plan.build(s, t, diff(s, t), NOW)
+    back = plan.from_json(plan.to_json(p))
+    assert back == p and back.features[0].desired.segment_overrides[0].variants == ((10, 30.0), (11, 70.0))
+    d = json.loads(plan.to_json(p))
+    del d["features"][0]["desired"]["segment_overrides"][0]["variants"]  # a plan written before override weights were compared
+    assert plan.from_json(json.dumps(d)).features[0].desired.segment_overrides[0].variants == ()

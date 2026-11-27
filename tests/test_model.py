@@ -58,3 +58,19 @@ def test_variant_labels_from_document():
     from driftsmith.model import variant_labels
     d = json.loads((FIX / "doc_staging.json").read_text())
     assert variant_labels(d) == {1: "variant_a", 2: "variant_b"}
+
+
+def test_override_weights_read_and_zero_rows_dropped():
+    """Real captures: v2 override with 10/90 weights; v1 override whose rows a PUT [] zeroed (Q8)."""
+    v2 = {o.segment_name: o for o in load("mv_v2").flags["pricing_page"].segment_overrides}
+    assert v2["beta_testers"].variants == ((23, 10.0), (24, 90.0))
+    assert v2["vip_users"].variants == ()  # rows deleted by a v2 version with []
+    [v1] = load("mv_v1").flags["pricing_page"].segment_overrides
+    assert v1.segment_name == "beta_testers" and v1.variants == ()  # 0% rows == no rows
+
+
+def test_override_weight_drift_between_real_documents():
+    changes = [c for c in diff(load("mv_v2"), load("mv_v1")) if c.feature == "pricing_page"]
+    assert [(c.kind, c.segment) for c in changes] == [("added", "vip_users"), ("changed", "beta_testers")]
+    [changed] = [c for c in changes if c.kind == "changed"]
+    assert changed.before.variants == () and changed.after.variants == ((23, 10.0), (24, 90.0))

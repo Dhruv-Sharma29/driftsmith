@@ -17,7 +17,7 @@ planned state on both Flagsmith write models?
 | Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt) |
 | Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45851881770` |
 
-95 tests total, all passing (`pytest -q`). None of them touch the network.
+102 tests total, all passing (`pytest -q`). None of them touch the network.
 
 ## The seeded scenario
 
@@ -37,7 +37,7 @@ between staging and production, each a different kind:
 
 | Step | Expected | Observed |
 | --- | --- | --- |
-| §1 `diff` | 5 drifts + 1 ignored, exit 1 | 5 + 1 ignored, exit 1; every row matches the planted kind |
+| §1 `diff` | 6 drifts + 1 ignored, exit 1 | 6 + 1 ignored, exit 1; every row matches the planted kind |
 | §2 dashboard edit after `plan`, then `apply` | Refused, nothing written | `REFUSED: target 'production' changed since this plan was made`, exit 1 |
 | §3 re-plan + `apply` (v1) | VERIFIED; `api_base_url` keeps prod's value | VERIFIED, 5 features; re-diff: `No drift (1 ignored)` |
 | §4 rollback from backup | Exact pre-apply state, including the §2 edit | VERIFIED; re-diff shows the §2 state again (`"Buy today"`) |

@@ -62,7 +62,8 @@ def _override_changes(name: str, s: FlagState, t: FlagState) -> list[Change]:
     for sid, o in src.items():
         if sid not in tgt:
             out.append(Change(name, "segment_overrides", "added", None, o, o.segment_name))
-        elif o.enabled != tgt[sid].enabled or not _same(o.value, tgt[sid].value):
+        elif (o.enabled != tgt[sid].enabled or not _same(o.value, tgt[sid].value)
+              or o.variants != tgt[sid].variants):
             out.append(Change(name, "segment_overrides", "changed", tgt[sid], o, o.segment_name))
     for sid, o in tgt.items():
         if sid not in src:

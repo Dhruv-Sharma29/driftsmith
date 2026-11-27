@@ -51,7 +51,20 @@ def test_json_round_trips_nested_values():
 def test_fmt_override_and_variants():
     assert render.fmt(ov(1, 0, False, "x")) == 'vip_users: off, "x"'
     assert render.fmt(((10, 50.0), (11, 50.0))) == "#10=50% #11=50%"
+    assert (render.fmt(ov(1, 0, True, "c", [(10, 30.0), (11, 70.0)]), {10: "a", 11: "b"})
+            == 'vip_users: on, "c" (a=30% b=70%)')
 
 
 def test_variant_labels_used_when_given():
     assert render.fmt(((10, 50.0), (11, 50.0)), {10: "variant_a"}) == "variant_a=50% #11=50%"
+
+
+def test_changed_override_row_shows_only_what_differs():
+    s = snap("s", flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 30.0), (11, 70.0)])]))
+    t = snap("p", flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 50.0), (11, 50.0)])]))
+    row = render.markdown(diff(s, t), "s", "p", labels={10: "a", 11: "b"}).splitlines()[4]
+    assert row == "| pricing | segment_overrides [vip_users] | changed | a=50% b=50% | a=30% b=70% |"
+    s = snap("s", flag("x", overrides=[ov(1, 0, False, 1)]))
+    t = snap("p", flag("x", overrides=[ov(1, 0, True, True)]))  # 1 vs true is a value change too
+    row = render.markdown(diff(s, t), "s", "p").splitlines()[4]
+    assert row == "| x | segment_overrides [vip_users] | changed | on, on | off, 1 |"

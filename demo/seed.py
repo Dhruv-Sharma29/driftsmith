@@ -102,10 +102,15 @@ def main():
         body |= changes
         api("PUT", f"/api/v1/environments/{e['api_key']}/featurestates/{fs['id']}/", body)
 
-    def override(env_name, fname, segment, priority, enabled, value):
+    def override(env_name, fname, segment, priority, enabled, value, weights=None):
+        body = {"feature_segment": {"segment": seg[segment], "priority": priority},
+                "enabled": enabled, "feature_state_value": typed(value)}
+        if weights:  # {option_value: pct}, a multivariate split for this segment only
+            opt = {o["string_value"]: o["id"] for o in feats[fname]["multivariate_options"]}
+            body["multivariate_feature_state_values"] = [
+                {"multivariate_feature_option": opt[v], "percentage_allocation": pct} for v, pct in weights.items()]
         api("POST", f"/api/v1/environments/{envs[env_name]['api_key']}/features/{feats[fname]['id']}/create-segment-override/",
-            {"feature_segment": {"segment": seg[segment], "priority": priority},
-             "enabled": enabled, "feature_state_value": typed(value)})
+            body)
 
     # staging: the tested, ready-to-ship state
     set_default("staging", "new_checkout", enabled=True)
@@ -114,11 +119,13 @@ def main():
     override("staging", "free_shipping", "vip_users", 0, True, "free")
     override("staging", "banner", "beta_testers", 0, True, "beta banner")
     override("staging", "banner", "vip_users", 1, True, "vip banner")
+    override("staging", "pricing_page", "vip_users", 0, True, "control", {"variant_a": 30, "variant_b": 70})
 
     # production: drifted
     set_default("production", "pricing_page", weights={"variant_a": 90, "variant_b": 10})
     override("production", "banner", "vip_users", 0, True, "vip banner")
     override("production", "banner", "beta_testers", 1, True, "beta banner")
+    override("production", "pricing_page", "vip_users", 0, True, "control", {"variant_a": 50, "variant_b": 50})
 
     key = api("POST", f"/api/v1/organisations/{org_id}/master-api-keys/",
               {"name": "driftsmith", "is_admin": True})["key"]
@@ -129,6 +136,7 @@ def main():
     print(f"seeded org {org_name!r} / project {args.project!r}; .env now points at it.")
     print("staging vs production should show:")
     for line in ("new_checkout: enabled", "checkout_button_text: value", "pricing_page: variants",
+                 "pricing_page: override weights (vip_users)",
                  "free_shipping: override added (vip_users)", "banner: overrides reordered",
                  "api_base_url: value (intended, ignore via .driftsmith.toml)"):
         print("  -", line)

@@ -1,0 +1,260 @@
+{
+ "id": 35,
+ "api_key": "env-key-mv_v1",
+ "project": {
+  "id": 12,
+  "name": "Shop",
+  "organisation": {
+   "id": 12,
+   "name": "Driftsmith Demo 11",
+   "feature_analytics": false,
+   "stop_serving_flags": false,
+   "persist_trait_data": true
+  },
+  "hide_disabled_flags": false,
+  "segments": [
+   {
+    "id": 23,
+    "name": "vip_users",
+    "rules": [
+     {
+      "type": "ALL",
+      "rules": [
+       {
+        "type": "ANY",
+        "rules": [],
+        "conditions": [
+         {
+          "operator": "EQUAL",
+          "value": "vip",
+          "property_": "plan"
+         }
+        ]
+       }
+      ],
+      "conditions": []
+     }
+    ],
+    "feature_states": [
+     {
+      "feature": {
+       "id": 66,
+       "name": "free_shipping",
+       "type": "STANDARD"
+      },
+      "enabled": true,
+      "django_id": 307,
+      "feature_segment": {
+       "priority": 0
+      },
+      "featurestate_uuid": "c6b3ab61-2d8a-43bc-b7ae-fb5722b54d34",
+      "feature_state_value": "free",
+      "multivariate_feature_state_values": []
+     },
+     {
+      "feature": {
+       "id": 67,
+       "name": "banner",
+       "type": "STANDARD"
+      },
+      "enabled": true,
+      "django_id": 309,
+      "feature_segment": {
+       "priority": 1
+      },
+      "featurestate_uuid": "f9dd8507-f3c3-4a11-8c09-5d243c21a103",
+      "feature_state_value": "vip banner",
+      "multivariate_feature_state_values": []
+     }
+    ]
+   },
+   {
+    "id": 24,
+    "name": "beta_testers",
+    "rules": [
+     {
+      "type": "ALL",
+      "rules": [
+       {
+        "type": "ANY",
+        "rules": [],
+        "conditions": [
+         {
+          "operator": "EQUAL",
+          "value": "true",
+          "property_": "beta"
+         }
+        ]
+       }
+      ],
+      "conditions": []
+     }
+    ],
+    "feature_states": [
+     {
+      "feature": {
+       "id": 65,
+       "name": "pricing_page",
+       "type": "MULTIVARIATE"
+      },
+      "enabled": true,
+      "django_id": 320,
+      "feature_segment": {
+       "priority": 0
+      },
+      "featurestate_uuid": "3662cde5-9305-4460-9ac2-48b2c34af3c8",
+      "feature_state_value": "control",
+      "multivariate_feature_state_values": [
+       {
+        "multivariate_feature_option": {
+         "value": "variant_a",
+         "id": 23,
+         "key": null
+        },
+        "percentage_allocation": 0.0,
+        "id": 93,
+        "mv_fs_value_uuid": "9bc53072-43b6-4289-9e95-346327edfe72"
+       },
+       {
+        "multivariate_feature_option": {
+         "value": "variant_b",
+         "id": 24,
+         "key": null
+        },
+        "percentage_allocation": 0.0,
+        "id": 94,
+        "mv_fs_value_uuid": "046cab48-5ca2-4d1c-a841-b031a97c5ffd"
+       }
+      ]
+     },
+     {
+      "feature": {
+       "id": 67,
+       "name": "banner",
+       "type": "STANDARD"
+      },
+      "enabled": true,
+      "django_id": 308,
+      "feature_segment": {
+       "priority": 0
+      },
+      "featurestate_uuid": "cfcea42c-aac3-4e81-9c34-7db2f224ec17",
+      "feature_state_value": "beta banner",
+      "multivariate_feature_state_values": []
+     }
+    ]
+   }
+  ],
+  "enable_realtime_updates": false,
+  "server_key_only_feature_ids": []
+ },
+ "feature_states": [
+  {
+   "feature": {
+    "id": 63,
+    "name": "new_checkout",
+    "type": "STANDARD"
+   },
+   "enabled": true,
+   "django_id": 290,
+   "feature_segment": null,
+   "featurestate_uuid": "ec4aec1b-255e-4f3d-a66a-68554b1f4def",
+   "feature_state_value": null,
+   "multivariate_feature_state_values": []
+  },
+  {
+   "feature": {
+    "id": 64,
+    "name": "checkout_button_text",
+    "type": "STANDARD"
+   },
+   "enabled": true,
+   "django_id": 293,
+   "feature_segment": null,
+   "featurestate_uuid": "1f9abcfd-cf2f-4d05-b5bd-3ad2ef87dda3",
+   "feature_state_value": "Pay now",
+   "multivariate_feature_state_values": []
+  },
+  {
+   "feature": {
+    "id": 65,
+    "name": "pricing_page",
+    "type": "MULTIVARIATE"
+   },
+   "enabled": true,
+   "django_id": 296,
+   "feature_segment": null,
+   "featurestate_uuid": "d699a4f0-d890-41e5-98db-19f6f4c14a27",
+   "feature_state_value": "control",
+   "multivariate_feature_state_values": [
+    {
+     "multivariate_feature_option": {
+      "value": "variant_a",
+      "id": 23,
+      "key": null
+     },
+     "percentage_allocation": 50.0,
+     "id": 74,
+     "mv_fs_value_uuid": "a5baac48-735f-453b-8e29-b7c024d658b5"
+    },
+    {
+     "multivariate_feature_option": {
+      "value": "variant_b",
+      "id": 24,
+      "key": null
+     },
+     "percentage_allocation": 50.0,
+     "id": 77,
+     "mv_fs_value_uuid": "30719ed0-d891-401b-82a6-fc04f9b1ee66"
+    }
+   ]
+  },
+  {
+   "feature": {
+    "id": 66,
+    "name": "free_shipping",
+    "type": "STANDARD"
+   },
+   "enabled": false,
+   "django_id": 299,
+   "feature_segment": null,
+   "featurestate_uuid": "8007b541-e742-40f5-8603-7df407d084a6",
+   "feature_state_value": null,
+   "multivariate_feature_state_values": []
+  },
+  {
+   "feature": {
+    "id": 67,
+    "name": "banner",
+    "type": "STANDARD"
+   },
+   "enabled": true,
+   "django_id": 302,
+   "feature_segment": null,
+   "featurestate_uuid": "eb9ab3ff-2c87-406e-88a5-95c860e7a73e",
+   "feature_state_value": "default",
+   "multivariate_feature_state_values": []
+  },
+  {
+   "feature": {
+    "id": 68,
+    "name": "api_base_url",
+    "type": "STANDARD"
+   },
+   "enabled": true,
+   "django_id": 305,
+   "feature_segment": null,
+   "featurestate_uuid": "5c8b09ac-994e-4640-8cc1-de4d74d31915",
+   "feature_state_value": "https://staging.api.shop.test",
+   "multivariate_feature_state_values": []
+  }
+ ],
+ "identity_overrides": [],
+ "name": "staging",
+ "allow_client_traits": true,
+ "updated_at": "2026-11-27T01:06:00.242822+00:00",
+ "hide_sensitive_data": false,
+ "hide_disabled_flags": null,
+ "use_identity_composite_key_for_hashing": true,
+ "use_identity_overrides_in_local_eval": true
+}

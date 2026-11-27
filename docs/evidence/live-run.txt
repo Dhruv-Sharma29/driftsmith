@@ -1,9 +1,9 @@
-# driftsmith live run, 2026-11-26T15:34:40Z
+# driftsmith live run, 2026-11-27T01:10:11Z
 # Flagsmith: flagsmith/flagsmith:2.295.2 (self-hosted, demo/docker-compose.yml)
 # Regenerate: bash demo/evidence.sh
 
 ## 1. Unversioned (v1) production: seed drift, diff
-seeded org 'Driftsmith Demo 6' / project 'Shop'; .env now points at it.
+seeded org 'Driftsmith Demo 17' / project 'Shop'; .env now points at it.
 
 $ driftsmith diff staging production --project Shop --config demo/.driftsmith.toml --show-ignored
 feature               aspect                         change             target now                   source has
@@ -14,8 +14,9 @@ checkout_button_text  value                          changed            "Buy"   
 free_shipping         segment_overrides [vip_users]  added              -                            vip_users: on, "free"
 new_checkout          enabled                        changed            off                          on
 pricing_page          variants                       changed            variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
+pricing_page          segment_overrides [vip_users]  changed            variant_a=50% variant_b=50%  variant_a=30% variant_b=70%
 
-5 differences (1 ignored)
+6 differences (1 ignored)
 [exit 1]
 
 ## 2. Plan, then someone edits production before apply -> stale plan refused
@@ -28,8 +29,9 @@ checkout_button_text  value                          changed    "Buy"           
 free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
 new_checkout          enabled                        changed    off                          on
 pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
+pricing_page          segment_overrides [vip_users]  changed    variant_a=50% variant_b=50%  variant_a=30% variant_b=70%
 
-5 differences
+6 differences
 
 plan: 5 feature(s) -> <tmp>/plan.json  (review it, then: driftsmith apply <tmp>/plan.json)
 [exit 0]
@@ -49,19 +51,20 @@ checkout_button_text  value                          changed    "Buy today"     
 free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
 new_checkout          enabled                        changed    off                          on
 pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
+pricing_page          segment_overrides [vip_users]  changed    variant_a=50% variant_b=50%  variant_a=30% variant_b=70%
 
-5 differences
+6 differences
 
 plan: 5 feature(s) -> <tmp>/plan.json  (review it, then: driftsmith apply <tmp>/plan.json)
 [exit 0]
 
 $ driftsmith apply <tmp>/plan.json --yes
-backup: .driftsmith/backups/production-2026-11-26T153445Z.json
+backup: .driftsmith/backups/production-2026-11-27T011016Z.json
   applied        banner  (segment_overrides)
   applied        checkout_button_text  (value)
   applied        free_shipping  (segment_overrides)
   applied        new_checkout  (enabled)
-  applied        pricing_page  (variants)
+  applied        pricing_page  (variants, segment_overrides)
 VERIFIED: production now matches the plan (0 drift on planned features)
 [exit 0]
 
@@ -71,7 +74,7 @@ No drift (1 ignored)
 
 ## 4. Roll back from the backup apply took
 
-$ driftsmith plan production --from-snapshot .driftsmith/backups/production-2026-11-26T153445Z.json --project Shop --config demo/.driftsmith.toml -o <tmp>/rollback.json
+$ driftsmith plan production --from-snapshot .driftsmith/backups/production-2026-11-27T011016Z.json --project Shop --config demo/.driftsmith.toml -o <tmp>/rollback.json
 feature               aspect                         change     target now                   source has
 --------------------  -----------------------------  ---------  ---------------------------  ---------------------------
 banner                segment_overrides              reordered  beta_testers > vip_users     vip_users > beta_testers
@@ -79,19 +82,20 @@ checkout_button_text  value                          changed    "Pay now"       
 free_shipping         segment_overrides [vip_users]  removed    vip_users: on, "free"        -
 new_checkout          enabled                        changed    on                           off
 pricing_page          variants                       changed    variant_a=50% variant_b=50%  variant_a=90% variant_b=10%
+pricing_page          segment_overrides [vip_users]  changed    variant_a=30% variant_b=70%  variant_a=50% variant_b=50%
 
-5 differences
+6 differences
 
 plan: 5 feature(s) -> <tmp>/rollback.json  (review it, then: driftsmith apply <tmp>/rollback.json)
 [exit 0]
 
 $ driftsmith apply <tmp>/rollback.json --yes
-backup: .driftsmith/backups/production-2026-11-26T153449Z.json
+backup: .driftsmith/backups/production-2026-11-27T011020Z.json
   applied        banner  (segment_overrides)
   applied        checkout_button_text  (value)
   applied        free_shipping  (segment_overrides)
   applied        new_checkout  (enabled)
-  applied        pricing_page  (variants)
+  applied        pricing_page  (variants, segment_overrides)
 VERIFIED: production now matches the plan (0 drift on planned features)
 [exit 0]
 
@@ -103,12 +107,13 @@ checkout_button_text  value                          changed    "Buy today"     
 free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
 new_checkout          enabled                        changed    off                          on
 pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
+pricing_page          segment_overrides [vip_users]  changed    variant_a=50% variant_b=50%  variant_a=30% variant_b=70%
 
-5 differences (1 ignored)
+6 differences (1 ignored)
 [exit 1]
 
 ## 5. Versioned (v2) production: one published version per planned feature
-seeded org 'Driftsmith Demo 7' / project 'Shop'; .env now points at it.
+seeded org 'Driftsmith Demo 18' / project 'Shop'; .env now points at it.
 production: v2 feature versioning on
 production: api_base_url           1 version(s)
 production: banner                 1 version(s)
@@ -125,19 +130,20 @@ checkout_button_text  value                          changed    "Buy"           
 free_shipping         segment_overrides [vip_users]  added      -                            vip_users: on, "free"
 new_checkout          enabled                        changed    off                          on
 pricing_page          variants                       changed    variant_a=90% variant_b=10%  variant_a=50% variant_b=50%
+pricing_page          segment_overrides [vip_users]  changed    variant_a=50% variant_b=50%  variant_a=30% variant_b=70%
 
-5 differences
+6 differences
 
 plan: 5 feature(s) -> <tmp>/plan.json  (review it, then: driftsmith apply <tmp>/plan.json)
 [exit 0]
 
 $ driftsmith apply <tmp>/plan.json --yes
-backup: .driftsmith/backups/production-2026-11-26T153457Z.json
+backup: .driftsmith/backups/production-2026-11-27T011029Z.json
   applied        banner  (segment_overrides)
   applied        checkout_button_text  (value)
   applied        free_shipping  (segment_overrides)
   applied        new_checkout  (enabled)
-  applied        pricing_page  (variants)
+  applied        pricing_page  (variants, segment_overrides)
 VERIFIED: production now matches the plan (0 drift on planned features)
 [exit 0]
 

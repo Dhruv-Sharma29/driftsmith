@@ -37,6 +37,18 @@ def _same(a, b) -> bool:
     return type(a) is type(b) and a == b
 
 
+def _override_weights(want, have) -> dict:
+    """`multivariate_feature_state_values` for an override write, or {} if neither side has any.
+
+    Options the target has but the plan doesn't get 0%, so no stale weight survives (Q8).
+    """
+    weights = {oid: 0.0 for oid, _ in (have.variants if have else ())} | dict(want.variants)
+    if not weights:
+        return {}
+    return {"multivariate_feature_state_values": [
+        {"multivariate_feature_option": oid, "percentage_allocation": pct} for oid, pct in sorted(weights.items())]}
+
+
 class V1Writer:
     """Non-versioned environments: several calls per feature, not atomic."""
 
@@ -82,9 +94,10 @@ class V1Writer:
             if o.segment_id not in have:
                 self.c.write("POST", f"/api/v1/environments/{self.env_key}/features/{fid}/create-segment-override/", {
                     "feature_segment": {"segment": o.segment_id, "priority": rank},
-                    "enabled": o.enabled, "feature_state_value": typed(o.value),
+                    "enabled": o.enabled, "feature_state_value": typed(o.value), **_override_weights(o, None),
                 })
-            elif have[o.segment_id].enabled != o.enabled or not _same(have[o.segment_id].value, o.value):
+            elif (have[o.segment_id].enabled != o.enabled or not _same(have[o.segment_id].value, o.value)
+                  or have[o.segment_id].variants != o.variants):
                 if states is None:  # override states aren't in the env-scoped list (Q4)
                     states = {s["feature_segment"]: s["id"] for s in self.c.get_all(
                         f"/api/v1/features/featurestates/?environment={self.env_id}&feature={fid}")
@@ -94,6 +107,7 @@ class V1Writer:
                 self.c.write("PUT", f"/api/v1/features/featurestates/{states[fseg]}/", {
                     "feature": fid, "environment": self.env_id, "feature_segment": fseg,
                     "enabled": o.enabled, "feature_state_value": typed(o.value),
+                    **_override_weights(o, have[o.segment_id]),
                 })
 
         if want.segment_overrides:  # set final order by rank; raw priorities drift (Q5)
@@ -119,11 +133,12 @@ class V2Writer:
                     {"multivariate_feature_option": oid, "percentage_allocation": pct} for oid, pct in want.variants]
             update.append(fs)
         if "segment_overrides" in aspects:
-            have = {o.segment_id for o in current.segment_overrides}
-            delete = sorted(have - {o.segment_id for o in want.segment_overrides})  # segment ids
+            have = {o.segment_id: o for o in current.segment_overrides}
+            delete = sorted(have.keys() - {o.segment_id for o in want.segment_overrides})  # segment ids
             for rank, o in enumerate(want.segment_overrides):  # rank = priority; reorders too
                 fs = {"feature_segment": {"segment": o.segment_id, "priority": rank},
-                      "enabled": o.enabled, "feature_state_value": typed(o.value)}
+                      "enabled": o.enabled, "feature_state_value": typed(o.value),
+                      **_override_weights(o, have.get(o.segment_id))}
                 (update if o.segment_id in have else create).append(fs)
         return {"publish_immediately": True, "feature_states_to_update": update,
                 "feature_states_to_create": create, "segment_ids_to_delete_overrides": delete}

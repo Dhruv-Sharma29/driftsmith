@@ -192,3 +192,42 @@ def test_get_all_follows_next_links():
     import json
     opener = lambda req, timeout: Resp(json.dumps(pages[req.full_url]).encode())
     assert Client("http://x", "k", opener=opener).get_all("/a") == [1, 2]
+
+
+# --- override weights (02-flagsmith-api Q8) ------------------------------------------------
+
+def test_v1_override_weights_on_create_and_weights_only_update_zero_fills():
+    fsegs = f"/api/v1/features/feature-segments/?environment={ENV_ID}&feature=3"
+    fc = FakeClient({fsegs: [{"id": 70, "segment": 1}],
+                     f"/api/v1/features/featurestates/?environment={ENV_ID}&feature=3": [
+                         {"id": 81, "feature_segment": 70}]})
+    # target: vip 50/50 over options 10+11.  wanted: vip 30% on option 10 only; beta new, 20/80.
+    cur = flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 50.0), (11, 50.0)])], fid=3)
+    src = flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 30.0)]),
+                                     ov(2, 1, True, "c", [(10, 20.0), (11, 80.0)])], fid=3)
+
+    def after_create(method, path, body=None):
+        fc.writes.append((method, path, body))
+        if path.endswith("create-segment-override/"):
+            fc.gets[fsegs] = [{"id": 70, "segment": 1}, {"id": 72, "segment": 2}]
+    fc.write = after_create
+
+    V1Writer(fc, ENV_ID, KEY).apply(cur, src, ["segment_overrides"])
+    put = next(b for m, p, b in fc.writes if m == "PUT")
+    assert put["multivariate_feature_state_values"] == [
+        {"multivariate_feature_option": 10, "percentage_allocation": 30.0},
+        {"multivariate_feature_option": 11, "percentage_allocation": 0.0}]  # not left at 50
+    create = next(b for m, p, b in fc.writes if p.endswith("create-segment-override/"))
+    assert create["multivariate_feature_state_values"] == [
+        {"multivariate_feature_option": 10, "percentage_allocation": 20.0},
+        {"multivariate_feature_option": 11, "percentage_allocation": 80.0}]
+
+
+def test_v2_override_weights_cleared_and_absent_for_plain_overrides():
+    cur = flag("pricing", overrides=[ov(1, 0, True, "c", [(10, 50.0), (11, 50.0)]), ov(2, 1)], fid=3)
+    src = flag("pricing", overrides=[ov(1, 0, True, "c"), ov(2, 1)], fid=3)
+    vip, beta = V2Writer(FakeClient(), ENV_ID, KEY).payload(cur, src, ["segment_overrides"])["feature_states_to_update"]
+    assert vip["multivariate_feature_state_values"] == [
+        {"multivariate_feature_option": 10, "percentage_allocation": 0.0},
+        {"multivariate_feature_option": 11, "percentage_allocation": 0.0}]
+    assert "multivariate_feature_state_values" not in beta

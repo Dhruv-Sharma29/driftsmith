@@ -38,7 +38,7 @@ flowchart LR
 Components, the 7 safety rules and the data model: [docs/01-architecture.md](docs/01-architecture.md).
 Plan and progress: [PLAN.md](PLAN.md) · Tasks: [docs/tasks.md](docs/tasks.md)
 
-## What it shows (2026-11-26)
+## What it shows (2026-11-27)
 
 **On a live self-hosted Flagsmith, driftsmith found every planted kind of drift with no false
 positives. It refused a plan that went stale after review. And it left production in exactly
@@ -48,23 +48,24 @@ Building it showed why the read-back matters. Flagsmith's `PATCH` returns `200 O
 silently ignoring multivariate weights, so a tool that trusts the response would report a
 success that never happened.
 
-### Diff: six planted differences, one per kind
+### Diff: seven planted differences, one per kind
 
 `demo/seed.py` builds staging and production with one difference of each kind.
 [`docs/evidence/live-run.txt`](docs/evidence/live-run.txt) §1 shows the real output:
 
-![driftsmith diff output: five differences and one ignored](docs/img/diff.svg)
+![driftsmith diff output: six differences and one ignored](docs/img/diff.svg)
 
 | Feature | Planted difference | `driftsmith diff` reports |
 | --- | --- | --- |
 | `new_checkout` | enabled on vs off | `enabled  changed  off → on` |
 | `checkout_button_text` | value | `value  changed  "Buy" → "Pay now"` |
 | `pricing_page` | multivariate weights | `variants  changed  variant_a=90% variant_b=10% → variant_a=50% variant_b=50%` |
+| `pricing_page` | weights on the `vip_users` override only | `segment_overrides [vip_users]  changed  variant_a=50% variant_b=50% → variant_a=30% variant_b=70%` |
 | `free_shipping` | segment override missing in prod | `segment_overrides [vip_users]  added` |
 | `banner` | same overrides, **opposite evaluation order** | `segment_overrides  reordered  vip_users > beta_testers → beta_testers > vip_users` |
 | `api_base_url` | value, intended per environment | `changed (ignored)` via `.driftsmith.toml` |
 
-Result: **5 differences (1 ignored), exit 1.** Raw override priority numbers that differ
+Result: **6 differences (1 ignored), exit 1.** Raw override priority numbers that differ
 without the order changing are not reported as drift
 (`test_same_order_different_priority_numbers_is_not_drift`).
 
@@ -93,11 +94,11 @@ Every step:
 | Re-plan, `apply` on an unversioned (v1) environment | 5 features applied, **VERIFIED**; re-diff `No drift (1 ignored)`. The ignored `api_base_url` kept production's value |
 | `plan --from-snapshot <backup>` + `apply` (rollback) | VERIFIED; re-diff shows the pre-apply state again, including the dashboard edit |
 | `apply` on a v2 (versioned) environment | VERIFIED; each of the 5 planned features went from 1 to 2 published versions, and the unplanned `api_base_url` stayed at 1 |
-| `plan -i`, untick 2 of 5 rows, `apply` (separate live check; also `test_plan_interactive_writes_only_the_chosen_aspects`) | VERIFIED; re-diff shows exactly the 2 unticked drifts remaining |
+| `plan -i`, untick 2 of 6 rows, `apply` (separate live check; also `test_plan_interactive_writes_only_the_chosen_aspects`) | VERIFIED; re-diff shows exactly the 2 unticked drifts remaining. On `pricing_page` the override weights were promoted and the unticked default weights were left alone |
 
 **CI:** every push starts self-hosted Flagsmith inside the GitHub runner. The run seeds the
 drift, the action fails on it, `apply` promotes it, and the action then passes
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml); latest run `45851881770`, green).
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml); e.g. run `45851881770`, green).
 
 ### Three API quirks that would have shipped as silent bugs
 
@@ -170,10 +171,10 @@ aspects = ["value"]   # still reported if the flag is off in one environment
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Python 3.11+, no runtime deps
-.venv/bin/pytest -q                                          # 95 tests: diff, plan, writers, safety rules, selection
+.venv/bin/pytest -q                                          # 102 tests: diff, plan, writers, safety rules, selection
 docker compose -p driftsmith -f demo/docker-compose.yml up -d  # self-hosted Flagsmith 2.295.2 + Postgres
 python3 demo/bootstrap.py                                    # local admin, org, API key -> .env (gitignored)
-python3 demo/seed.py                                         # fresh org, project "Shop", 6 planted differences
+python3 demo/seed.py                                         # fresh org, project "Shop", 7 planted differences
 .venv/bin/driftsmith diff staging production --project Shop --config demo/.driftsmith.toml
 .venv/bin/driftsmith plan -i staging production --project Shop --config demo/.driftsmith.toml -o plan.json
 .venv/bin/driftsmith apply plan.json                         # type "production" to confirm
@@ -213,7 +214,6 @@ Each rule has a test in [`tests/test_apply.py`](tests/test_apply.py),
 - Largest live run: 6 features and 2 segments. Pagination is implemented and unit-tested but
   wasn't tried on hundreds of flags.
 - One project at a time. Identity overrides are out of scope.
-- Multivariate weights on individual segment overrides are not compared yet.
 - On unversioned environments a feature is written in several calls, so it isn't atomic. A
   partial failure is reported per feature, with the backup path to roll back from.
 - No measured "time saved" figure yet.

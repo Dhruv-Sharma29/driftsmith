@@ -138,6 +138,11 @@ def _check(v, types, what):
 _VALUE = (str, int, bool, type(None))
 
 
+def _variants(rows, what) -> tuple:
+    return tuple((_check(oid, int, f"{what}.variant id"), float(_check(pct, (int, float), f"{what}.variant %")))
+                 for oid, pct in rows)
+
+
 def _flag_from_dict(d: dict) -> FlagState:
     name = _check(d["feature_name"], str, "feature_name")
     return FlagState(
@@ -145,13 +150,13 @@ def _flag_from_dict(d: dict) -> FlagState:
         feature_name=name,
         enabled=_check(d["enabled"], bool, f"{name}.enabled"),
         value=_check(d["value"], _VALUE, f"{name}.value"),
-        variants=tuple((_check(oid, int, f"{name}.variant id"), float(_check(pct, (int, float), f"{name}.variant %")))
-                       for oid, pct in d["variants"]),
+        variants=_variants(d["variants"], name),
         segment_overrides=tuple(SegmentOverride(
             segment_id=_check(o["segment_id"], int, f"{name}.segment_id"),
             segment_name=_check(o["segment_name"], str, f"{name}.segment_name"),
             priority=_check(o["priority"], int, f"{name}.priority"),
             enabled=_check(o["enabled"], bool, f"{name}.override enabled"),
             value=_check(o["value"], _VALUE, f"{name}.override value"),
+            variants=_variants(o.get("variants", []), f"{name}.override"),
         ) for o in d["segment_overrides"]),
     )

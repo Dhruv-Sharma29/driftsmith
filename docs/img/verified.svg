@@ -5,12 +5,12 @@
 <circle cx="18" cy="15" r="5.5" fill="#ff5f57"/><circle cx="36" cy="15" r="5.5" fill="#febc2e"/><circle cx="54" cy="15" r="5.5" fill="#28c840"/><text x="307" y="19" text-anchor="middle" fill="#6e7681" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">driftsmith apply — verified</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
 <text x="16" y="60.2" xml:space="preserve" textLength="278.8" lengthAdjust="spacing"><tspan fill="#3fb950">$</tspan> <tspan fill="#c9d1d9" font-weight="600">driftsmith apply plan.json --yes</tspan></text>
-<text x="16" y="79.2" xml:space="preserve" textLength="508.4" lengthAdjust="spacing"><tspan fill="#79c0ff">backup: .driftsmith/backups/production-2026-11-26T155843Z.json</tspan></text>
+<text x="16" y="79.2" xml:space="preserve" textLength="508.4" lengthAdjust="spacing"><tspan fill="#79c0ff">backup: .driftsmith/backups/production-2026-11-27T011000Z.json</tspan></text>
 <text x="16" y="98.2" xml:space="preserve" textLength="360.8" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        banner  (segment_overrides)</tspan></text>
 <text x="16" y="117.2" xml:space="preserve" textLength="377.2" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        checkout_button_text  (value)</tspan></text>
 <text x="16" y="136.2" xml:space="preserve" textLength="418.2" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        free_shipping  (segment_overrides)</tspan></text>
 <text x="16" y="155.2" xml:space="preserve" textLength="328.0" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        new_checkout  (enabled)</tspan></text>
-<text x="16" y="174.2" xml:space="preserve" textLength="336.2" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        pricing_page  (variants)</tspan></text>
+<text x="16" y="174.2" xml:space="preserve" textLength="492.0" lengthAdjust="spacing"><tspan fill="#c9d1d9">  </tspan><tspan fill="#3fb950">applied</tspan><tspan fill="#c9d1d9">        pricing_page  (variants, segment_overrides)</tspan></text>
 <text x="16" y="193.2" xml:space="preserve" textLength="582.2" lengthAdjust="spacing"><tspan fill="#3fb950" font-weight="700">VERIFIED</tspan><tspan fill="#c9d1d9">: production now matches the plan (0 drift on planned features)</tspan></text>
 <text x="16" y="212.2" xml:space="preserve"><tspan fill="#c9d1d9"></tspan></text>
 <text x="16" y="231.2" xml:space="preserve" textLength="295.2" lengthAdjust="spacing"><tspan fill="#3fb950">$</tspan> <tspan fill="#c9d1d9" font-weight="600">driftsmith diff staging production</tspan></text>

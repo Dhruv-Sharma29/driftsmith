@@ -17,7 +17,7 @@ python3 -m venv .venv
 ## 2. Run the tests
 
 ```bash
-.venv/bin/pytest -q          # 95 tests, no network, < 1 s
+.venv/bin/pytest -q          # 102 tests, no network, < 1 s
 ```
 
 ## 3. See it work on self-hosted Flagsmith
@@ -53,7 +53,7 @@ stale-plan refusal, a verified apply, a rollback, and the v2 path.
 
 | You see | Meaning |
 | --- | --- |
-| `5 differences (1 ignored)`, exit 1 | Drift found; ignored rows are hidden unless `--show-ignored` |
+| `6 differences (1 ignored)`, exit 1 | Drift found; ignored rows are hidden unless `--show-ignored` |
 | `REFUSED: … changed since this plan was made` | Someone edited the target after `plan`; nothing was written. Re-plan and review |
 | `REFUSED: … requires change-request approvals` | The environment or project needs approvals; driftsmith won't bypass them |
 | `VERIFIED` | The target was re-read and matches the plan on every planned feature |
