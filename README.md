@@ -98,7 +98,8 @@ Every step:
 
 **CI:** every push starts self-hosted Flagsmith inside the GitHub runner. The run seeds the
 drift, the action fails on it, `apply` promotes it, and the action then passes
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml); e.g. run `45851881770`, green).
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml); e.g. run `45930140730`, green). On pull
+requests the first check also posts its report as one PR comment (`pr-comment`).
 
 ### Three API quirks that would have shipped as silent bugs
 
