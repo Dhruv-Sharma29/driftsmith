@@ -4,7 +4,8 @@ How to install driftsmith, run the tests, watch it work against self-hosted Flag
 reproduce every result in [docs/04-evaluation.md](docs/04-evaluation.md). For the why, read
 [docs/README.md](docs/README.md).
 
-Needs Python 3.11+ and Docker. driftsmith itself has no runtime dependencies.
+Needs Python 3.11+ and Docker. driftsmith itself has no runtime dependencies. Check with
+`python3 --version`: macOS's built-in Python is 3.9, so use e.g. `python3.12 -m venv .venv`.
 
 ## 1. Install
 
@@ -78,6 +79,8 @@ For CI, copy [docs/examples/drift-check.yml](docs/examples/drift-check.yml).
 | Symptom | Fix |
 | --- | --- |
 | `cannot reach http://localhost:8000` | `docker compose -p driftsmith -f demo/docker-compose.yml ps`; Docker Desktop may have stopped |
+| `pip install -e`: `setup.py ... not found` | `.venv` was made with Python older than 3.11 (macOS's built-in 3.9). `rm -rf .venv`, recreate it with `python3.12 -m venv .venv` |
+| `apply`: `refusing to apply without a terminal` | Run it in a terminal to type the confirmation, or pass `--yes` in scripts and CI |
 | `bootstrap.py`: `.env exists` | It's already bootstrapped; just run `seed.py` |
 | `project 'Shop' not found` | `.env` points at an org without it. Run `seed.py`, which repoints `.env` |
 | `HTTP 403` creating projects | The self-hosted free plan allows 1 project per org; `seed.py` already handles this |
