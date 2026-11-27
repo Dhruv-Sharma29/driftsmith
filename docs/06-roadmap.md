@@ -19,7 +19,7 @@ Phases are [PLAN.md](../PLAN.md)'s; [tasks.md](tasks.md) is the task-level statu
 | Correct diff | 100% of planted drifts, 0 false positives | 6/6 + 1 correctly ignored (`evidence/live-run.txt` §1) |
 | Promote correctness | Re-diff = 0 on planned features | `No drift (1 ignored)` after §3 and §5 |
 | Safety | Stale plan and CR environments refused with no writes | Stale: live §2 + test. CR: tests only ([04](04-evaluation.md)) |
-| Time saved | Measured clicks vs 3 commands | **Not measured yet** |
+| Time saved | Measured clicks vs 3 commands | 27 clicks, 1 drag, 6 typed values vs 3 commands ([04](04-evaluation.md)) |
 
 Done after the phases: **per-aspect selection** (`plan --interactive`), as a maintainer
 suggested on #542 ([08](08-implementation-notes.md) §11).

@@ -12,7 +12,7 @@ The tempting pitch is "prevents production incidents". We have no incident data 
 
 **Mitigation:** claim only what [04](04-evaluation.md) shows. It finds every planted drift
 kind, refuses stale and approval-gated writes, verifies by re-reading, and rolls back. The
-"time saved" claim waits for a measured click count ([09](09-demo.md)).
+"time saved" claim uses the measured click count in [04](04-evaluation.md), stated as a lower bound.
 
 ### R2 — Writing what nobody reviewed *(medium likelihood, high impact)*
 

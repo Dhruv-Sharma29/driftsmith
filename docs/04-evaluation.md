@@ -21,7 +21,7 @@ planned state on both Flagsmith write models?
 
 ## The seeded scenario
 
-`demo/seed.py` builds a fresh organisation with project `Shop` and plants six differences
+`demo/seed.py` builds a fresh organisation with project `Shop` and plants seven differences
 between staging and production, each a different kind:
 
 | Feature | Kind |
@@ -29,6 +29,7 @@ between staging and production, each a different kind:
 | `new_checkout` | enabled |
 | `checkout_button_text` | value |
 | `pricing_page` | multivariate weights (50/50 vs 90/10) |
+| `pricing_page` | weights on the `vip_users` override only (30/70 vs 50/50) |
 | `free_shipping` | segment override added |
 | `banner` | segment overrides **reordered** |
 | `api_base_url` | value, **intended**, ignored by `demo/.driftsmith.toml` |
@@ -46,6 +47,25 @@ between staging and production, each a different kind:
 CI (run `45851881770`): unit job 96 passed; the e2e job's first action step reported
 `drift=true` (5 differences), apply reported VERIFIED, and the second action step reported
 `drift=false`.
+
+## Time saved (measured 2026-11-27)
+
+On a fresh seed, the 5 drifted features were fixed by hand in the production dashboard
+(Flagsmith 2.295.2), counting every action, until `driftsmith diff` reported
+`No drift (1 ignored)`:
+
+| Feature | Dashboard actions |
+| --- | --- |
+| `new_checkout` | 2 clicks (toggle, confirm) |
+| `checkout_button_text` | 4 clicks, 1 value typed |
+| `free_shipping` | 8 clicks (override tab, pick segment, enable, value, save), 1 value typed |
+| `pricing_page` weights | 4 clicks, 2 weights typed |
+| `pricing_page` `vip_users` override weights | 5 clicks, 2 weights typed |
+| `banner` override order | 4 clicks, 1 drag |
+| **Total** | **27 clicks, 1 drag, 6 values typed**, across 5 feature panels |
+
+With driftsmith: `diff`, `plan -i` (Enter), `apply` (type the environment name). This is a lower
+bound for the dashboard: it leaves out finding the differences in the first place.
 
 ## Findings that changed the design
 
@@ -74,6 +94,5 @@ found seven quirks. Three of them would have shipped as silent bugs:
 - **Partial-failure recovery, live.** Stopping at the first failure is unit-tested
   (`test_stops_at_first_failure_and_reports_each_feature`). A real network failure halfway
   through a v1 feature was not reproduced.
-- **Time saved.** No measured number yet. Count the dashboard clicks for the seeded scenario
-  before claiming one ([09](09-demo.md)).
-- **Multivariate weights on segment overrides** are not compared (README § Limitations).
+- **Time to find the drift by hand.** The click count below assumes you already know what
+  differs; comparing environments in the dashboard first would add to it.
