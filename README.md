@@ -5,6 +5,12 @@ promotes the flags you choose through a **reviewed plan**, and then **re-reads t
 prove** the change took effect. Built for *Toggle Wars* (WeMakeDevs × Flagsmith),
 **Track 03: Build on Open Source Flagsmith**.
 
+Fixing the demo's drift by hand in the Flagsmith dashboard took **27 clicks, a drag and 6 typed
+values**. With driftsmith it is `plan -i`, then `apply` and typing the environment name
+([measured](docs/04-evaluation.md#time-saved-measured-2026-11-27), a lower bound for the dashboard).
+
+![driftsmith: diff finds the drift, a stale plan is refused, then apply is VERIFIED and no drift remains](docs/img/demo.gif)
+
 > **Status:** working end to end. 21 of 23 plan tasks are done; the demo video is pending.
 > It has been verified only on **self-hosted Flagsmith 2.295.2**; Flagsmith Cloud uses the same
 > API but wasn't run. It compares two environments within one project, and identity overrides
@@ -119,7 +125,7 @@ Every step:
 
 **CI:** every push starts self-hosted Flagsmith inside the GitHub runner. The run seeds the
 drift, the action fails on it, `apply` promotes it, and the action then passes
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml); e.g. run `45930140730`, green). On pull
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml); e.g. run `46018411567`, green). On pull
 requests the first check also posts its report as one PR comment (`pr-comment`).
 
 ### Three API quirks that would have shipped as silent bugs
