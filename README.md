@@ -193,7 +193,7 @@ aspects = ["value"]   # still reported if the flag is off in one environment
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Python 3.11+ (not macOS's built-in 3.9); no runtime deps
-.venv/bin/pytest -q                                          # 102 tests: diff, plan, writers, safety rules, selection
+.venv/bin/pytest -q                                          # 108 tests: diff, plan, writers, safety rules, selection
 docker compose -p driftsmith -f demo/docker-compose.yml up -d  # self-hosted Flagsmith 2.295.2 + Postgres
 python3 demo/bootstrap.py                                    # local admin, org, API key -> .env (gitignored)
 python3 demo/seed.py                                         # fresh org, project "Shop", 7 planted differences

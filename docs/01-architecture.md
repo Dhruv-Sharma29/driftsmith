@@ -122,10 +122,11 @@ Exit codes: `0` no drift · `1` drift found · `2` usage or API error.
 2. fetch target ──► fingerprint ≠ plan's?        ──► REFUSE (stale plan, re-run plan)
 3. target requires change requests?              ──► REFUSE (would bypass approvals)
 4. confirm: type the target env name, or pass --yes
-5. write backup: .driftsmith/backups/<env>-<ts>.json   (full target snapshot)
+   then fetch target again and repeat 2-3          (it may have changed while the prompt was open)
+5. write backup: .driftsmith/backups/<env>-<ts>.json   (full target snapshot; -1, -2 ... if the name is taken)
 6. writer = V2Writer if snapshot.v2_versioning else V1Writer
    for feature in plan (sorted by name):
-       writer.apply(feature, desired)   ── stop at the first error
+       writer.apply(feature, desired)   ── stop at the first error of any kind; 7-8 still run
 7. fetch target again ──► diff(desired, actual) must be empty ──► VERIFIED / MISMATCH
 8. append one record to .driftsmith/audit.jsonl
 ```

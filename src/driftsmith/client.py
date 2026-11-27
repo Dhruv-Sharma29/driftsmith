@@ -5,10 +5,12 @@ Invariant I7: the API key lives only in the Authorization header; it never appea
 errors, return values or logs.
 """
 
+import http.client
 import json
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 
 class ApiError(Exception):
@@ -35,7 +37,9 @@ class Client:
             out += page["results"]
             if not page.get("next"):
                 return out
-            page = self.get(page["next"].removeprefix(self.base_url))
+            # Path + query only: behind a TLS proxy DRF may build `http://` links; never follow another host.
+            nxt = urlsplit(page["next"])
+            page = self.get(nxt.path.removeprefix(urlsplit(self.base_url).path) + (f"?{nxt.query}" if nxt.query else ""))
         return out + list(page or [])
 
     def write(self, method: str, path: str, body=None):
@@ -57,4 +61,6 @@ class Client:
             raise ApiError(method, path, e.code, e.read().decode(errors="replace")) from None
         except urllib.error.URLError as e:
             raise ApiError(method, path, 0, f"cannot reach {self.base_url}: {e.reason}") from None
+        except (OSError, http.client.HTTPException) as e:  # e.g. a timeout waiting for the response
+            raise ApiError(method, path, 0, f"no complete response from {self.base_url}: {type(e).__name__}") from None
         return json.loads(raw) if raw else None

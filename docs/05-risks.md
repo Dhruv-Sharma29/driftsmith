@@ -29,7 +29,8 @@ Someone changes production between review and apply.
 
 **Mitigation:** a target fingerprint covering the planned features only, checked before any
 write or backup (`test_stale_plan_refused_before_any_write_or_backup`; live in
-`evidence/live-run.txt` §2). Flagsmith has no server-side compare-and-swap, so a few
+`evidence/live-run.txt` §2), and checked again after the confirmation prompt, which can stay
+open for minutes (`test_target_changed_while_the_prompt_was_open_is_refused`). Flagsmith has no server-side compare-and-swap, so a few
 milliseconds between the check and the first write can't be closed from outside. Verification
 then reports any resulting mismatch. **Residual risk, documented.**
 

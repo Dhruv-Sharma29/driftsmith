@@ -5,7 +5,7 @@ set -euo pipefail
 MARK="<!-- driftsmith -->"
 body="$MARK"$'\n'"$(cat "$1")"
 id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-       --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | tail -n1)
+       --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARK\"))) | .id" | tail -n1)
 if [ -n "$id" ]; then
   gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null && echo "updated comment $id"
 elif [ "$DRIFT" = "true" ]; then

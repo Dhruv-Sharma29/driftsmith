@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import sys
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -199,22 +200,30 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
     """The apply pipeline (01-architecture §3). `api` reads; `writer_api` is the only writer."""
     env = api.get(f"/api/v1/environments/{p.target_key}/")
     project = next(pr for pr in api.get_all("/api/v1/projects/") if pr["id"] == env["project"])
-    before, doc = fetch(api, project, env)
 
-    if planmod.is_stale(p, before):                                   # I3
-        raise Refused(f"target {p.target_env!r} changed since this plan was made. "
-                      "Nothing was written. Re-run `driftsmith plan` and review again.")
-    if before.requires_change_requests:                               # I4
-        raise Refused(f"{p.target_env!r} requires change-request approvals; driftsmith won't bypass "
-                      "them. Nothing was written.")
+    def checked_read():
+        before, doc = fetch(api, project, env)
+        if planmod.is_stale(p, before):                               # I3
+            raise Refused(f"target {p.target_env!r} changed since this plan was made. "
+                          "Nothing was written. Re-run `driftsmith plan` and review again.")
+        if before.requires_change_requests:                           # I4
+            raise Refused(f"{p.target_env!r} requires change-request approvals; driftsmith won't bypass "
+                          "them. Nothing was written.")
+        return before, doc
+
+    checked_read()                                                    # refuse before asking
     if not p.features:
         print("plan is empty; nothing to do", file=out)
         return 0
     if not confirm(p):
         raise Refused("not confirmed. Nothing was written.")
+    before, doc = checked_read()  # again: the target may have changed while the prompt was open
 
     ts = now().replace(":", "")
     backup = state_dir / "backups" / f"{p.target_env}-{ts}.json"      # I5
+    n = 1
+    while backup.exists():  # two applies in the same second keep both backups
+        backup, n = backup.with_name(f"{p.target_env}-{ts}-{n}.json"), n + 1
     backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_text(json.dumps({"taken_at": ts, "environment": p.target_env, "document": doc}, indent=1))
     print(f"backup: {backup}", file=out)
@@ -226,8 +235,9 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         try:
             writer.apply(before.flags[f.feature_name], f.desired, f.aspects)
             status[f.feature_name] = "applied"
-        except ApiError as e:
-            status[f.feature_name], error = "failed", str(e)
+        except Exception as e:  # any failure after the backup still gets verify + audit
+            status[f.feature_name] = "failed"
+            error = str(e) if isinstance(e, ApiError) else f"{type(e).__name__}: {e}"
             break
 
     after, _ = fetch(api, project, env)                               # I6: verify by re-reading
@@ -321,6 +331,9 @@ def main(argv=None) -> int:
         return 1
     except (ApiError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except Exception:  # a crash must not exit 1, which CI reads as "drift found"
+        traceback.print_exc()
         return 2
 
 

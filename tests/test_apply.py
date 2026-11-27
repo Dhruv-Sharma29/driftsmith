@@ -42,13 +42,13 @@ class FakeApi:
 class FakeWriter:
     """Stands in for V1/V2Writer: records calls; optionally really changes the fake target."""
 
-    def __init__(self, api, effective=True, fail_on=None):
-        self.api, self.effective, self.fail_on, self.calls = api, effective, fail_on, []
+    def __init__(self, api, effective=True, fail_on=None, exc=None):
+        self.api, self.effective, self.fail_on, self.exc, self.calls = api, effective, fail_on, exc, []
 
     def apply(self, current, desired, aspects):
         self.calls.append((current.feature_name, tuple(aspects)))
         if current.feature_name == self.fail_on:
-            raise ApiError("PUT", "/x/", 500, "boom")
+            raise self.exc or ApiError("PUT", "/x/", 500, "boom")
         if self.effective:
             for fs in self.api.document["feature_states"]:
                 if fs["feature"]["name"] == current.feature_name:
@@ -141,3 +141,41 @@ def test_cli_exit_codes(monkeypatch, tmp_path):
     assert cli.main(["diff", "a", "b", "--aspects", "colour"]) == 2
     (tmp_path / "p.json").write_text("{not json")
     assert cli.main(["apply", "p.json", "--yes"]) == 2           # malformed plan
+
+
+def test_target_changed_while_the_prompt_was_open_is_refused(monkeypatch, tmp_path):  # I3 after confirming
+    api = FakeApi(PROD)
+
+    def colleague_edits_then_confirm(p):
+        api.document["feature_states"][1]["enabled"] = True  # api_base_url, a planned feature
+        return True
+
+    writer = FakeWriter(api)
+    monkeypatch.setattr(cli, "pick_writer", lambda *a: writer)
+    with pytest.raises(cli.Refused, match="changed since"):
+        cli.run_apply(make_plan(), api, None, colleague_edits_then_confirm, io.StringIO(), tmp_path)
+    assert writer.calls == [] and not (tmp_path / "backups").exists()
+
+
+def test_non_api_write_error_still_verifies_and_audits(run):
+    code, _, out, state = run(FakeApi(PROD), fail_on="api_base_url", exc=TimeoutError("timed out"))
+    assert code == 1 and "FAILED" in out and "TimeoutError: timed out" in out
+    assert json.loads((state / "audit.jsonl").read_text())["result"] == "FAILED"
+
+
+def test_two_applies_in_the_same_second_keep_both_backups(run, monkeypatch):  # I5
+    monkeypatch.setattr(cli, "now", lambda: NOW)
+    api = FakeApi(PROD)
+    assert run(api, plan=make_plan(only={"new_checkout"}))[0] == 0
+    code, _, _, state = run(api, plan=make_plan(only={"api_base_url"}))
+    backups = sorted(b.name for b in (state / "backups").iterdir())
+    assert code == 0 and backups == ["production-2026-11-27T100000Z-1.json", "production-2026-11-27T100000Z.json"]
+    first = json.loads((state / "backups" / backups[1]).read_text())["document"]
+    assert first["feature_states"][0]["enabled"] is False  # state before the first apply survived
+
+
+def test_unexpected_crash_exits_2_not_1(monkeypatch, tmp_path):  # 1 would read as "drift" in CI
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FLAGSMITH_API_URL", "http://x"); monkeypatch.setenv("FLAGSMITH_API_KEY", "k")
+    monkeypatch.setattr(cli, "cmd_diff", lambda *a: {}["missing"])
+    assert cli.main(["diff", "a", "b"]) == 2
