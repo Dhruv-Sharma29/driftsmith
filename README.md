@@ -156,7 +156,7 @@ drift safely.
 | `plan -i SRC TGT` | Checkbox list, one row per feature and aspect, all ticked; toggle by number; Enter writes the plan |
 | `apply plan.json` | Refuses a stale plan or an environment that needs approvals. Asks you to type the environment name to confirm. Backs up, writes only the planned aspects, re-reads, and reports VERIFIED or MISMATCH. Appends to `.driftsmith/audit.jsonl` |
 | `plan --from-snapshot BACKUP TGT` | Rollback, through the same review → apply → verify path |
-| GitHub Action (`action.yml`) | Read-only `diff` in CI, with a Markdown report in the job summary and output `drift=true/false`. [Example workflow](docs/examples/drift-check.yml) |
+| GitHub Action (`action.yml`) | Read-only `diff` in CI, with a Markdown report in the job summary and output `drift=true/false`. With `pr-comment: "true"` it also posts the report on the PR as one comment that updates on each run. [Example workflow](docs/examples/drift-check.yml) |
 
 Intended differences go in `.driftsmith.toml`:
 

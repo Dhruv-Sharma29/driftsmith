@@ -25,3 +25,4 @@ Phases and exit checks are in [PLAN.md](../PLAN.md). Status: `todo` · `work` ·
 | 019 | README final + screenshots                   | 4     | done   |       |
 | 020 | Record + upload demo video                   | 4     | todo   |       |
 | 021 | Public repo + submit by 4 PM IST             | 4     | todo   |       |
+| 022 | Action: drift report as one PR comment       | 4     | done   |       |

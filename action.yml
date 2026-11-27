@@ -1,5 +1,5 @@
 name: driftsmith drift check
-description: Fail the job when two Flagsmith environments drift apart, and write the drift report to the job summary. Read-only; never applies changes.
+description: Fail the job when two Flagsmith environments drift apart, and write the drift report to the job summary (and optionally a PR comment). Never changes flags.
 branding:
   icon: git-pull-request
   color: purple
@@ -23,6 +23,9 @@ inputs:
   config:
     description: Path to the ignore-rules file; skipped if the file does not exist
     default: .driftsmith.toml
+  pr-comment:
+    description: "On pull_request runs, post the report as one PR comment, updated on each run. Needs `pull-requests: write`."
+    default: "false"
 
 outputs:
   drift:
@@ -58,9 +61,23 @@ runs:
         code=$?
         set -e
         cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
         case $code in
           0) echo "drift=false" >> "$GITHUB_OUTPUT" ;;
           1) echo "drift=true"  >> "$GITHUB_OUTPUT"; echo "::error::Flag drift between $DS_SOURCE and $DS_TARGET (see job summary)" ;;
           *) echo "::error::driftsmith failed with exit code $code" ;;
         esac
-        exit $code
+
+    # One comment per PR, found by its marker and edited in place, so re-runs don't stack up.
+    # Created only when there is drift; an existing one is updated (e.g. to "No drift").
+    - if: inputs.pr-comment == 'true' && github.event.pull_request.number && steps.diff.outputs.code != '2'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        DRIFT: ${{ steps.diff.outputs.drift }}
+      run: bash "$GITHUB_ACTION_PATH/.github/pr-comment.sh" "$RUNNER_TEMP/drift.md" || echo "::warning::Could not post the PR comment (PRs from forks get a read-only token)"
+
+    - shell: bash
+      run: exit ${{ steps.diff.outputs.code }}

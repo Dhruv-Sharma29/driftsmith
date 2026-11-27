@@ -5,10 +5,12 @@ name: Flag drift check
 on:
   schedule:
     - cron: "0 3 * * *" # daily, 03:00 UTC
+  pull_request: # report drift on PRs too, as one comment that updates on each push
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: write # only for pr-comment
 
 jobs:
   drift:
@@ -22,3 +24,4 @@ jobs:
           source: staging
           target: production
           project: Shop
+          pr-comment: "true"
