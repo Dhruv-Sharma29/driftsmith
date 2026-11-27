@@ -23,6 +23,9 @@ jobs:
   # seed drift -> action reports it -> plan + apply -> action reports none.
   e2e-self-hosted:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # the first drift check posts its report on PRs (pr-comment)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +61,7 @@ jobs:
           target: production
           project: Shop
           config: demo/.driftsmith.toml
+          pr-comment: "true"
 
       - name: Promote staging -> production
         env:
