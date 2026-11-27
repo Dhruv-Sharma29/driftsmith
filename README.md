@@ -5,10 +5,31 @@ promotes the flags you choose through a **reviewed plan**, and then **re-reads t
 prove** the change took effect. Built for *Toggle Wars* (WeMakeDevs × Flagsmith),
 **Track 03: Build on Open Source Flagsmith**.
 
-> **Status:** working end to end. 20 of 21 plan tasks are done; the demo video is pending.
+> **Status:** working end to end. 21 of 23 plan tasks are done; the demo video is pending.
 > It has been verified only on **self-hosted Flagsmith 2.295.2**; Flagsmith Cloud uses the same
 > API but wasn't run. It compares two environments within one project, and identity overrides
 > are out of scope. driftsmith is not affiliated with Flagsmith.
+
+## How it uses Flagsmith
+
+Flagsmith is both the input and the output: every flag driftsmith compares is read from
+Flagsmith, and every change it makes is written back through Flagsmith's Admin API with an
+organisation API key.
+
+| Step | Flagsmith API |
+| --- | --- |
+| Find the project and environments | `GET /api/v1/projects/`, `GET /api/v1/environments/?project=` |
+| Read an environment's full flag state (values, on/off, multivariate weights, segment overrides in priority order) | `GET /api/v1/environments/{key}/document/` |
+| Respect Flagsmith's own controls | Refuses when the environment or project requires change-request approvals; picks the writer from the environment's `use_v2_feature_versioning` |
+| Write, feature versioning on | One published version per feature: `POST /api/v1/environments/{id}/features/{id}/versions/` |
+| Write, feature versioning off | Feature-state `PUT`, `create-segment-override`, `DELETE feature-segments/{id}/`, `update-priorities` |
+| Prove the write | Reads the document again and diffs it against the plan |
+
+Every payload was checked against a running self-hosted Flagsmith first, and the quirks found
+along the way are in [docs/02-flagsmith-api.md](docs/02-flagsmith-api.md). The demo and CI run
+Flagsmith 2.295.2 from [`demo/docker-compose.yml`](demo/docker-compose.yml). It addresses
+[Flagsmith/flagsmith#542](https://github.com/Flagsmith/flagsmith/issues/542), open since 2021: apply
+the state of chosen features from one environment to another.
 
 ## Architecture
 
