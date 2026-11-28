@@ -77,11 +77,14 @@ def fetch(api, project: dict, env: dict) -> tuple[Snapshot, dict]:
 
 def live_flags(api, env: dict, flags) -> dict:
     """Re-read flags from endpoints that bypass the environment-document cache (02-flagsmith-api Q10)."""
-    q = f"environment={env['id']}&feature="
-    return {f.feature_name: flag_from_states(f.feature_id, f.feature_name,
-                                             api.get_all(f"/api/v1/features/featurestates/?{q}{f.feature_id}"),
-                                             api.get_all(f"/api/v1/features/feature-segments/?{q}{f.feature_id}"))
-            for f in flags}
+    out = {}
+    for f in flags:
+        q = f"environment={env['id']}&feature={f.feature_id}"
+        states = api.get_all(f"/api/v1/features/featurestates/?{q}")
+        has_overrides = any(s.get("feature_segment") and s.get("identity") is None for s in states)
+        segments = api.get_all(f"/api/v1/features/feature-segments/?{q}") if has_overrides else []
+        out[f.feature_name] = flag_from_states(f.feature_id, f.feature_name, states, segments)
+    return out
 
 
 def load_ignore(path: str | None):
@@ -243,7 +246,7 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
     if project is None:
         raise ValueError(f"the project of {p.target_env!r} is not visible to this API key")
 
-    def checked_read():
+    def checked_read(live: bool):
         before, doc = fetch(api, project, env)
         if planmod.is_stale(p, before):                               # I3
             raise Refused(f"target {p.target_env!r} changed since this plan was made. "
@@ -252,8 +255,9 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
             raise Refused(f"{p.target_env!r} requires change-request approvals; driftsmith won't bypass "
                           "them. Nothing was written.")
         # I8: the document may be a cached copy, which would let the stale check above pass on old
-        # data and put old data in the backup. The planned features must match an uncached read.
-        planned = [before.flags[f.feature_name] for f in p.features]
+        # data and put old data in the backup. Right before writing, the planned features must
+        # match an uncached read.
+        planned = [before.flags[f.feature_name] for f in p.features] if live else []
         if off := sorted(n for n, f in live_flags(api, env, planned).items() if f != before.flags[n]):
             raise Refused(f"Flagsmith's environment document for {p.target_env!r} doesn't match its live "
                           f"feature states ({', '.join(off)}). The server is probably caching the document "
@@ -265,7 +269,7 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
     def snap(flags):
         return Snapshot(env["project"], p.target_key, p.target_env, flags)
 
-    before, doc = checked_read()                                      # refuse before asking
+    before, doc = checked_read(live=False)                            # refuse before asking
     if not p.features:
         print("plan is empty; nothing to do", file=out)
         return 0
@@ -278,7 +282,7 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
           file=out)
     if not confirm(p):
         raise Refused("not confirmed. Nothing was written.")
-    before, doc = checked_read()  # again: the target may have changed while the prompt was open
+    before, doc = checked_read(live=True)  # again: the target may have changed while the prompt was open
 
     ts = now().replace(":", "")
     stem = f"{_filename(p.target_env)}-{ts}"
@@ -311,13 +315,16 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         if status[f.feature_name] == "not attempted":
             print(f"  {'not attempted':14} {f.feature_name}  ({', '.join(f.aspects)})", file=out)
 
-    # I6: verify by re-reading, from the uncached endpoints (I8).
+    # I6: verify by re-reading. The document is one request; where it disagrees with the plan,
+    # ask the uncached endpoints (I8), since a cached copy still shows the old state of writes that landed.
     names = [f.feature_name for f in p.features if status[f.feature_name] == "applied"]
-    after = live_flags(api, env, [before.flags[n] for n in names])
     expected = {f.feature_name: merge(before.flags[f.feature_name], f.desired, f.aspects) for f in p.features}
-    remaining = diff(snap({n: expected[n] for n in names}), snap(after))
     doc_after, _ = fetch(api, project, env)
-    lagging = sorted(n for n in names if doc_after.flags.get(n) != after[n])
+    differs = lambda actual: {c.feature for c in diff(snap({n: expected[n] for n in actual}), snap(actual))}
+    unsure = differs({n: doc_after.flags[n] for n in names})
+    after = {n: doc_after.flags[n] for n in names} | live_flags(api, env, [before.flags[n] for n in sorted(unsure)])
+    remaining = diff(snap({n: expected[n] for n in names}), snap(after))
+    lagging = sorted(unsure - {c.feature for c in remaining})
 
     verified = error is None and not remaining
     result = "VERIFIED" if verified else ("FAILED" if error else "MISMATCH")

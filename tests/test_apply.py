@@ -33,7 +33,7 @@ class FakeApi:
 
     def __init__(self, document, env_cr=None, project_cr=None, cached=False):
         self.document = copy.deepcopy(document)
-        self.cache, self.cached = None, cached
+        self.cache, self.cached, self.live_reads = None, cached, []
         self.env = {"id": 3, "project": 1, "api_key": KEY, "name": document["name"],
                     "use_v2_feature_versioning": False, "minimum_change_request_approvals": env_cr}
         self.project = {"id": 1, "name": "Shop", "minimum_change_request_approvals": project_cr}
@@ -49,6 +49,7 @@ class FakeApi:
     def get_all(self, path):
         if not path.startswith("/api/v1/features/"):
             return [self.project]
+        self.live_reads.append(path)
         fid = int(path.rsplit("feature=", 1)[1])
         overrides = [(seg, fs) for seg in self.document["project"]["segments"]
                      for fs in seg["feature_states"] if fs["feature"]["id"] == fid]
@@ -289,3 +290,13 @@ def test_backup_records_what_the_apply_writes(run):
     _, _, _, state = run(FakeApi(PROD))
     [backup] = (state / "backups").iterdir()
     assert json.loads(backup.read_text())["planned"] == {"api_base_url": ["enabled"], "new_checkout": ["enabled"]}
+
+
+def test_uncached_reads_cost_one_request_per_planned_feature(run):
+    """300 features made the first version of the check take minutes; keep its cost bounded:
+    one pass right before writing, no segment lookup without overrides, none to verify when the
+    document already agrees."""
+    api = FakeApi(PROD)
+    code, _, _, _ = run(api)
+    assert code == 0 and len(api.live_reads) == 2
+    assert all("/featurestates/" in p for p in api.live_reads)
