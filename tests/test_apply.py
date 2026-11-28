@@ -28,8 +28,8 @@ PROD = doc("production", {"new_checkout": (1, False, None), "api_base_url": (2, 
 class FakeApi:
     def __init__(self, document, env_cr=None, project_cr=None):
         self.document = copy.deepcopy(document)
-        self.env = {"id": 3, "project": 1, "api_key": KEY, "use_v2_feature_versioning": False,
-                    "minimum_change_request_approvals": env_cr}
+        self.env = {"id": 3, "project": 1, "api_key": KEY, "name": document["name"],
+                    "use_v2_feature_versioning": False, "minimum_change_request_approvals": env_cr}
         self.project = {"id": 1, "name": "Shop", "minimum_change_request_approvals": project_cr}
 
     def get(self, path):
@@ -179,3 +179,52 @@ def test_unexpected_crash_exits_2_not_1(monkeypatch, tmp_path):  # 1 would read 
     monkeypatch.setenv("FLAGSMITH_API_URL", "http://x"); monkeypatch.setenv("FLAGSMITH_API_KEY", "k")
     monkeypatch.setattr(cli, "cmd_diff", lambda *a: {}["missing"])
     assert cli.main(["diff", "a", "b"]) == 2
+
+
+def test_plan_naming_another_environment_is_refused(run):
+    """The confirmation asks for p.target_env; it must be the environment the key points at."""
+    import dataclasses
+    p = dataclasses.replace(make_plan(), target_env="staging")  # key is production's
+    api = FakeApi(PROD)
+    with pytest.raises(cli.Refused, match="belongs to 'production'"):
+        run(api, plan=p)
+
+
+def test_backup_stays_inside_the_state_dir_for_any_environment_name(run, tmp_path):
+    odd = copy.deepcopy(PROD) | {"name": "../../prod/eu"}
+    src, tgt = Snapshot.from_document(STAGING), Snapshot.from_document(odd)
+    p = planmod.build(src, tgt, diff(src, tgt), NOW, {"new_checkout"})
+    code, _, _, state = run(FakeApi(odd), plan=p)
+    [backup] = (state / "backups").iterdir()
+    assert code == 0 and backup.name.startswith("prod_eu-")
+
+
+def test_changes_are_shown_before_confirming(monkeypatch, tmp_path):
+    api, out, seen = FakeApi(PROD), io.StringIO(), {}
+    monkeypatch.setattr(cli, "pick_writer", lambda *a: FakeWriter(api))
+    cli.run_apply(make_plan(), api, None, lambda p: seen.setdefault("shown", out.getvalue()) or True, out, tmp_path)
+    assert "new_checkout  enabled  changed  off" in seen["shown"] and "backup:" not in seen["shown"]
+
+
+def test_preview_is_computed_from_desired_not_from_the_reviewed_changes(monkeypatch, tmp_path):
+    """A hand-edited `desired` can't hide behind an unchanged `changes` list."""
+    d = json.loads(planmod.to_json(make_plan(only={"new_checkout"})))
+    d["features"][0]["desired"]["value"], d["features"][0]["aspects"] = "edited", ["enabled", "value"]
+    api, out = FakeApi(PROD), io.StringIO()
+    monkeypatch.setattr(cli, "pick_writer", lambda *a: FakeWriter(api))
+    with pytest.raises(cli.Refused):
+        cli.run_apply(planmod.from_json(json.dumps(d)), api, None, lambda p: False, out, tmp_path)
+    assert '"edited"' in out.getvalue()
+
+
+def test_ctrl_c_mid_apply_still_verifies_audits_and_prints_restore(run):
+    code, writer, out, state = run(FakeApi(PROD), fail_on="new_checkout", exc=KeyboardInterrupt())
+    assert code == 1 and "interrupted (Ctrl-C)" in out and "FAILED" in out
+    assert "--project Shop" in out  # the restore command works when the key sees several projects
+    statuses = {f["name"]: f["status"] for f in json.loads((state / "audit.jsonl").read_text())["features"]}
+    assert statuses == {"api_base_url": "applied", "new_checkout": "failed"}
+
+
+def test_progress_is_printed_as_each_feature_is_written(run):
+    _, _, out, _ = run(FakeApi(PROD))
+    assert out.index("applied        api_base_url") < out.index("applied        new_checkout") < out.index("VERIFIED")

@@ -4,6 +4,8 @@ mismatch · 2 usage or API error (AGENTS.md; CI depends on them)."""
 import argparse
 import json
 import os
+import re
+import shlex
 import sys
 import traceback
 from datetime import datetime, timezone
@@ -196,10 +198,20 @@ def choose(groups, ask, out, labels=None) -> set[tuple[str, str]] | None:
         selected ^= {x - 1 for x in picks}
 
 
+def _filename(name: str) -> str:
+    # Environment names are free text ("prod/eu", ".."); a backup must stay inside backups/.
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._") or "environment"
+
+
 def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = STATE_DIR) -> int:
     """The apply pipeline (01-architecture §3). `api` reads; `writer_api` is the only writer."""
     env = api.get(f"/api/v1/environments/{p.target_key}/")
-    project = next(pr for pr in api.get_all("/api/v1/projects/") if pr["id"] == env["project"])
+    if env["name"] != p.target_env:  # the confirmation asks for p.target_env, so it must be the real name
+        raise Refused(f"the plan names target {p.target_env!r}, but its environment key belongs to "
+                      f"{env['name']!r}. Nothing was written.")
+    project = next((pr for pr in api.get_all("/api/v1/projects/") if pr["id"] == env["project"]), None)
+    if project is None:
+        raise ValueError(f"the project of {p.target_env!r} is not visible to this API key")
 
     def checked_read():
         before, doc = fetch(api, project, env)
@@ -211,19 +223,30 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
                           "them. Nothing was written.")
         return before, doc
 
-    checked_read()                                                    # refuse before asking
+    def snap(flags):
+        return Snapshot(env["project"], p.target_key, p.target_env, flags)
+
+    before, doc = checked_read()                                      # refuse before asking
     if not p.features:
         print("plan is empty; nothing to do", file=out)
         return 0
+    labels = variant_labels(doc)
+    # What will really be written, computed from `desired` (not from the plan's `changes`, which
+    # are only for review and could have been edited), against the target as it is now.
+    expected = {f.feature_name: merge(before.flags[f.feature_name], f.desired, f.aspects) for f in p.features}
+    pending = diff(snap(expected), snap({n: before.flags[n] for n in expected}))
+    print(f"Changes to {p.target_env!r} (target now -> after apply):\n{render.table(pending, labels=labels)}\n",
+          file=out)
     if not confirm(p):
         raise Refused("not confirmed. Nothing was written.")
     before, doc = checked_read()  # again: the target may have changed while the prompt was open
 
     ts = now().replace(":", "")
-    backup = state_dir / "backups" / f"{p.target_env}-{ts}.json"      # I5
+    stem = f"{_filename(p.target_env)}-{ts}"
+    backup = state_dir / "backups" / f"{stem}.json"                   # I5
     n = 1
     while backup.exists():  # two applies in the same second keep both backups
-        backup, n = backup.with_name(f"{p.target_env}-{ts}-{n}.json"), n + 1
+        backup, n = backup.with_name(f"{stem}-{n}.json"), n + 1
     backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_text(json.dumps({"taken_at": ts, "environment": p.target_env, "document": doc}, indent=1))
     print(f"backup: {backup}", file=out)
@@ -235,17 +258,22 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         try:
             writer.apply(before.flags[f.feature_name], f.desired, f.aspects)
             status[f.feature_name] = "applied"
-        except Exception as e:  # any failure after the backup still gets verify + audit
+        # Any failure after the backup, Ctrl-C included, still gets verify + audit + rollback hint.
+        except (Exception, KeyboardInterrupt) as e:
             status[f.feature_name] = "failed"
-            error = str(e) if isinstance(e, ApiError) else f"{type(e).__name__}: {e}"
+            error = ("interrupted (Ctrl-C)" if isinstance(e, KeyboardInterrupt)
+                     else str(e) if isinstance(e, ApiError) else f"{type(e).__name__}: {e}")
+        print(f"  {status[f.feature_name]:14} {f.feature_name}  ({', '.join(f.aspects)})", file=out, flush=True)
+        if error:
             break
+    for f in p.features:
+        if status[f.feature_name] == "not attempted":
+            print(f"  {'not attempted':14} {f.feature_name}  ({', '.join(f.aspects)})", file=out)
 
     after, _ = fetch(api, project, env)                               # I6: verify by re-reading
     names = [f.feature_name for f in p.features if status[f.feature_name] == "applied"]
     expected = {f.feature_name: merge(before.flags[f.feature_name], f.desired, f.aspects) for f in p.features}
-    remaining = diff(
-        Snapshot(before.project_id, p.target_key, p.target_env, {n: expected[n] for n in names}),
-        Snapshot(after.project_id, p.target_key, p.target_env, {n: after.flags[n] for n in names}))
+    remaining = diff(snap({n: expected[n] for n in names}), snap({n: after.flags[n] for n in names}))
 
     verified = error is None and not remaining
     result = "VERIFIED" if verified else ("FAILED" if error else "MISMATCH")
@@ -255,14 +283,14 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
                               "features": [{"name": f.feature_name, "aspects": list(f.aspects),
                                             "status": status[f.feature_name]} for f in p.features]}) + "\n")
 
-    for f in p.features:
-        print(f"  {status[f.feature_name]:14} {f.feature_name}  ({', '.join(f.aspects)})", file=out)
     if error:
         print(f"error: {error}", file=out)
     if remaining:
-        print("target does not match the plan after writing:\n" + render.table(remaining), file=out)
+        print("target does not match the plan after writing:\n" + render.table(remaining, labels=labels), file=out)
+    restore = shlex.join(["driftsmith", "plan", "--from-snapshot", str(backup), p.target_env,
+                          "--project", project["name"], "-o", "rollback.json"])
     print(f"{result}: {p.target_env} " + ("now matches the plan (0 drift on planned features)" if verified
-          else f"- restore with: driftsmith plan --from-snapshot {backup} {p.target_env} -o rollback.json"), file=out)
+          else f"- restore with: {restore}"), file=out)
     return 0 if verified else 1
 
 
