@@ -69,11 +69,16 @@ def _override_changes(name: str, s: FlagState, t: FlagState) -> list[Change]:
         if sid not in src:
             out.append(Change(name, "segment_overrides", "removed", o, None, o.segment_name))
     # Relative evaluation order of shared segments. Raw priority numbers may legitimately
-    # differ between envs; only the order changes who sees what.
-    s_order = [o.segment_name for o in s.segment_overrides if o.segment_id in tgt]
-    t_order = [o.segment_name for o in t.segment_overrides if o.segment_id in src]
-    if s_order != t_order:
-        out.append(Change(name, "segment_overrides", "reordered", t_order, s_order))
+    # differ between envs; only the order changes who sees what. Compared by id: Flagsmith
+    # allows two segments with the same name (02-flagsmith-api Q11).
+    s_order = [o for o in s.segment_overrides if o.segment_id in tgt]
+    t_order = [o for o in t.segment_overrides if o.segment_id in src]
+    if [o.segment_id for o in s_order] != [o.segment_id for o in t_order]:
+        ids_by_name: dict[str, set[int]] = {}
+        for o in (*s.segment_overrides, *t.segment_overrides):
+            ids_by_name.setdefault(o.segment_name, set()).add(o.segment_id)
+        label = lambda o: o.segment_name if len(ids_by_name[o.segment_name]) == 1 else f"{o.segment_name} (#{o.segment_id})"
+        out.append(Change(name, "segment_overrides", "reordered", [label(o) for o in t_order], [label(o) for o in s_order]))
     return out
 
 

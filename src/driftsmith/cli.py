@@ -124,6 +124,8 @@ def cmd_plan(args, api, out) -> int:
         target_name = args.envs[1]
     tgt, tdoc = fetch(api, project, find_env(api, project, target_name))
     changes = diff(src, tgt, args.aspects, load_ignore(args.config))
+    if args.from_snapshot:
+        changes = rollback_scope(backup, src, tgt, changes)
     for c in changes:
         if c.aspect == "feature" and not c.ignored:
             print(f"warning: {c.feature!r} exists in only one environment; not promotable", file=sys.stderr)
@@ -144,6 +146,20 @@ def cmd_plan(args, api, out) -> int:
     print(render.table([c for c in changes if (c.feature, c.aspect) in planned], labels=labels), file=out)
     print(f"\nplan: {len(p.features)} feature(s) -> {args.output}  (review it, then: driftsmith apply {args.output})", file=out)
     return 0
+
+
+def rollback_scope(backup: dict, src: Snapshot, tgt: Snapshot, changes: list) -> list:
+    """Changes a rollback may make: only to the environment the backup came from, and only the
+    features and aspects that apply wrote, so later edits by others to anything else survive."""
+    if src.environment_key != tgt.environment_key:
+        raise ValueError(f"this backup is of environment {src.environment_name!r}, not {tgt.environment_name!r}; "
+                         "a rollback only restores the environment it was taken from")
+    planned = backup.get("planned")
+    if planned is None:
+        print("warning: this backup doesn't record what its apply wrote (older driftsmith); the rollback plan "
+              "covers every difference, so review it", file=sys.stderr)
+        return changes
+    return [c for c in changes if c.aspect in planned.get(c.feature, ())]
 
 
 # --- plan --interactive: per-aspect selection (#542: "perhaps a list of checkboxes" for value,
@@ -266,7 +282,9 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
     while backup.exists():  # two applies in the same second keep both backups
         backup, n = backup.with_name(f"{stem}-{n}.json"), n + 1
     backup.parent.mkdir(parents=True, exist_ok=True)
-    backup.write_text(json.dumps({"taken_at": ts, "environment": p.target_env, "document": doc}, indent=1))
+    # `planned` lets a rollback restore exactly what this apply wrote, and nothing else.
+    backup.write_text(json.dumps({"taken_at": ts, "environment": p.target_env, "document": doc,
+                                  "planned": {f.feature_name: list(f.aspects) for f in p.features}}, indent=1))
     print(f"backup: {backup}", file=out)
 
     writer = pick_writer(writer_api, env["id"], p.target_key, before.v2_versioning)

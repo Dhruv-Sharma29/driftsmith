@@ -283,3 +283,9 @@ def test_verify_reads_past_a_cached_document(run):
 def test_uncached_document_gets_no_note(run):
     _, _, out, _ = run(FakeApi(PROD))
     assert "note:" not in out
+
+
+def test_backup_records_what_the_apply_writes(run):
+    _, _, _, state = run(FakeApi(PROD))
+    [backup] = (state / "backups").iterdir()
+    assert json.loads(backup.read_text())["planned"] == {"api_base_url": ["enabled"], "new_checkout": ["enabled"]}
