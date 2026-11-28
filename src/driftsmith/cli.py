@@ -14,7 +14,7 @@ from pathlib import Path
 from . import __version__, config, plan as planmod, render
 from .client import ApiError, Client
 from .diff import ASPECTS, diff, has_drift
-from .model import Snapshot, variant_labels
+from .model import Snapshot, flag_from_states, variant_labels
 from .writers import merge, pick_writer
 
 STATE_DIR = Path(".driftsmith")
@@ -69,6 +69,15 @@ def fetch(api, project: dict, env: dict) -> tuple[Snapshot, dict]:
         or project.get("minimum_change_request_approvals") is not None
     return Snapshot.from_document(doc, v2_versioning=bool(env.get("use_v2_feature_versioning")),
                                   requires_change_requests=needs_cr), doc
+
+
+def live_flags(api, env: dict, flags) -> dict:
+    """Re-read flags from endpoints that bypass the environment-document cache (02-flagsmith-api Q10)."""
+    q = f"environment={env['id']}&feature="
+    return {f.feature_name: flag_from_states(f.feature_id, f.feature_name,
+                                             api.get_all(f"/api/v1/features/featurestates/?{q}{f.feature_id}"),
+                                             api.get_all(f"/api/v1/features/feature-segments/?{q}{f.feature_id}"))
+            for f in flags}
 
 
 def load_ignore(path: str | None):
@@ -221,6 +230,15 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         if before.requires_change_requests:                           # I4
             raise Refused(f"{p.target_env!r} requires change-request approvals; driftsmith won't bypass "
                           "them. Nothing was written.")
+        # I8: the document may be a cached copy, which would let the stale check above pass on old
+        # data and put old data in the backup. The planned features must match an uncached read.
+        planned = [before.flags[f.feature_name] for f in p.features]
+        if off := sorted(n for n, f in live_flags(api, env, planned).items() if f != before.flags[n]):
+            raise Refused(f"Flagsmith's environment document for {p.target_env!r} doesn't match its live "
+                          f"feature states ({', '.join(off)}). The server is probably caching the document "
+                          "(CACHE_ENVIRONMENT_DOCUMENT_SECONDS > 0 or CACHE_ENVIRONMENT_DOCUMENT_MODE=PERSISTENT) "
+                          "or reading a lagging replica, so driftsmith can't prove the target is unchanged. "
+                          "Nothing was written. Wait for the cache to refresh, then re-run `driftsmith plan`.")
         return before, doc
 
     def snap(flags):
@@ -270,10 +288,13 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         if status[f.feature_name] == "not attempted":
             print(f"  {'not attempted':14} {f.feature_name}  ({', '.join(f.aspects)})", file=out)
 
-    after, _ = fetch(api, project, env)                               # I6: verify by re-reading
+    # I6: verify by re-reading, from the uncached endpoints (I8).
     names = [f.feature_name for f in p.features if status[f.feature_name] == "applied"]
+    after = live_flags(api, env, [before.flags[n] for n in names])
     expected = {f.feature_name: merge(before.flags[f.feature_name], f.desired, f.aspects) for f in p.features}
-    remaining = diff(snap({n: expected[n] for n in names}), snap({n: after.flags[n] for n in names}))
+    remaining = diff(snap({n: expected[n] for n in names}), snap(after))
+    doc_after, _ = fetch(api, project, env)
+    lagging = sorted(n for n in names if doc_after.flags.get(n) != after[n])
 
     verified = error is None and not remaining
     result = "VERIFIED" if verified else ("FAILED" if error else "MISMATCH")
@@ -287,6 +308,9 @@ def run_apply(p: planmod.Plan, api, writer_api, confirm, out, state_dir: Path = 
         print(f"error: {error}", file=out)
     if remaining:
         print("target does not match the plan after writing:\n" + render.table(remaining, labels=labels), file=out)
+    if lagging:
+        print(f"note: the environment document still shows the old state of {len(lagging)} feature(s). This "
+              "server caches it; SDKs in local-evaluation mode get the change when the cache refreshes.", file=out)
     restore = shlex.join(["driftsmith", "plan", "--from-snapshot", str(backup), p.target_env,
                           "--project", project["name"], "-o", "rollback.json"])
     print(f"{result}: {p.target_env} " + ("now matches the plan (0 drift on planned features)" if verified

@@ -1,0 +1,579 @@
+{
+ "document": {
+  "allow_client_traits": true,
+  "api_key": "env-key-production",
+  "feature_states": [
+   {
+    "django_id": 701,
+    "enabled": true,
+    "feature": {
+     "id": 323,
+     "name": "new_checkout",
+     "type": "STANDARD"
+    },
+    "feature_segment": null,
+    "feature_state_value": null,
+    "featurestate_uuid": "884821e1-02c5-439c-a244-a0df4c457af5",
+    "multivariate_feature_state_values": []
+   },
+   {
+    "django_id": 704,
+    "enabled": true,
+    "feature": {
+     "id": 324,
+     "name": "checkout_button_text",
+     "type": "STANDARD"
+    },
+    "feature_segment": null,
+    "feature_state_value": "Pay now",
+    "featurestate_uuid": "c5bfc919-f26b-4975-b956-b7da83400f85",
+    "multivariate_feature_state_values": []
+   },
+   {
+    "django_id": 707,
+    "enabled": true,
+    "feature": {
+     "id": 325,
+     "name": "pricing_page",
+     "type": "MULTIVARIATE"
+    },
+    "feature_segment": null,
+    "feature_state_value": "control",
+    "featurestate_uuid": "1ab50001-2c6b-4b41-91dd-a2e064a3f608",
+    "multivariate_feature_state_values": [
+     {
+      "id": 45,
+      "multivariate_feature_option": {
+       "id": 7,
+       "key": null,
+       "value": "variant_a"
+      },
+      "mv_fs_value_uuid": "87aebbdd-6a39-4b81-8e50-7c9d53b20ea4",
+      "percentage_allocation": 50.0
+     },
+     {
+      "id": 46,
+      "multivariate_feature_option": {
+       "id": 8,
+       "key": null,
+       "value": "variant_b"
+      },
+      "mv_fs_value_uuid": "dcf9231d-34f1-4bc1-8b3a-28601bfb56cf",
+      "percentage_allocation": 50.0
+     }
+    ]
+   },
+   {
+    "django_id": 710,
+    "enabled": false,
+    "feature": {
+     "id": 326,
+     "name": "free_shipping",
+     "type": "STANDARD"
+    },
+    "feature_segment": null,
+    "feature_state_value": null,
+    "featurestate_uuid": "5f0b72cd-1701-4afb-9c3e-97e50b1c5aad",
+    "multivariate_feature_state_values": []
+   },
+   {
+    "django_id": 713,
+    "enabled": true,
+    "feature": {
+     "id": 327,
+     "name": "banner",
+     "type": "STANDARD"
+    },
+    "feature_segment": null,
+    "feature_state_value": "default",
+    "featurestate_uuid": "340cee02-3ac6-479f-b0b5-289b388bcbc5",
+    "multivariate_feature_state_values": []
+   },
+   {
+    "django_id": 716,
+    "enabled": true,
+    "feature": {
+     "id": 328,
+     "name": "api_base_url",
+     "type": "STANDARD"
+    },
+    "feature_segment": null,
+    "feature_state_value": "https://api.shop.test",
+    "featurestate_uuid": "a0f4b537-1bee-42f8-b867-4125631c03a4",
+    "multivariate_feature_state_values": []
+   }
+  ],
+  "hide_disabled_flags": null,
+  "hide_sensitive_data": false,
+  "id": 19,
+  "identity_overrides": [],
+  "name": "production",
+  "project": {
+   "enable_realtime_updates": false,
+   "hide_disabled_flags": false,
+   "id": 7,
+   "name": "Shop",
+   "organisation": {
+    "feature_analytics": false,
+    "id": 7,
+    "name": "Driftsmith Demo 4",
+    "persist_trait_data": true,
+    "stop_serving_flags": false
+   },
+   "segments": [
+    {
+     "feature_states": [
+      {
+       "django_id": 729,
+       "enabled": true,
+       "feature": {
+        "id": 326,
+        "name": "free_shipping",
+        "type": "STANDARD"
+       },
+       "feature_segment": {
+        "priority": 0
+       },
+       "feature_state_value": "free",
+       "featurestate_uuid": "e76fb900-a7a0-4e33-81d2-5aa7bd79b1aa",
+       "multivariate_feature_state_values": []
+      },
+      {
+       "django_id": 723,
+       "enabled": true,
+       "feature": {
+        "id": 325,
+        "name": "pricing_page",
+        "type": "MULTIVARIATE"
+       },
+       "feature_segment": {
+        "priority": 0
+       },
+       "feature_state_value": "control",
+       "featurestate_uuid": "c957f2ea-f95f-4f06-b1cb-8896b6085eb5",
+       "multivariate_feature_state_values": [
+        {
+         "id": 47,
+         "multivariate_feature_option": {
+          "id": 7,
+          "key": null,
+          "value": "variant_a"
+         },
+         "mv_fs_value_uuid": "0341c1d4-5a93-462c-860e-ae85c8bcd9db",
+         "percentage_allocation": 30.0
+        },
+        {
+         "id": 48,
+         "multivariate_feature_option": {
+          "id": 8,
+          "key": null,
+          "value": "variant_b"
+         },
+         "mv_fs_value_uuid": "efb4a2d3-2564-4c6b-92e1-f58592764114",
+         "percentage_allocation": 70.0
+        }
+       ]
+      },
+      {
+       "django_id": 721,
+       "enabled": true,
+       "feature": {
+        "id": 327,
+        "name": "banner",
+        "type": "STANDARD"
+       },
+       "feature_segment": {
+        "priority": 1
+       },
+       "feature_state_value": "vip banner",
+       "featurestate_uuid": "c9af3a06-1278-4a2c-8045-5a73e51cdec5",
+       "multivariate_feature_state_values": []
+      }
+     ],
+     "id": 9,
+     "name": "vip_users",
+     "rules": [
+      {
+       "conditions": [],
+       "rules": [
+        {
+         "conditions": [
+          {
+           "operator": "EQUAL",
+           "property_": "plan",
+           "value": "vip"
+          }
+         ],
+         "rules": [],
+         "type": "ANY"
+        }
+       ],
+       "type": "ALL"
+      }
+     ]
+    },
+    {
+     "feature_states": [
+      {
+       "django_id": 722,
+       "enabled": true,
+       "feature": {
+        "id": 327,
+        "name": "banner",
+        "type": "STANDARD"
+       },
+       "feature_segment": {
+        "priority": 0
+       },
+       "feature_state_value": "beta banner",
+       "featurestate_uuid": "b172b823-d7dd-4129-8883-72819c2f5618",
+       "multivariate_feature_state_values": []
+      }
+     ],
+     "id": 10,
+     "name": "beta_testers",
+     "rules": [
+      {
+       "conditions": [],
+       "rules": [
+        {
+         "conditions": [
+          {
+           "operator": "EQUAL",
+           "property_": "beta",
+           "value": "true"
+          }
+         ],
+         "rules": [],
+         "type": "ANY"
+        }
+       ],
+       "type": "ALL"
+      }
+     ]
+    }
+   ],
+   "server_key_only_feature_ids": []
+  },
+  "updated_at": "2026-11-28T15:21:15.142961+00:00",
+  "use_identity_composite_key_for_hashing": true,
+  "use_identity_overrides_in_local_eval": true
+ },
+ "environment_id": 19,
+ "features": {
+  "banner": {
+   "feature_segments": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "environment": 19,
+      "id": 40,
+      "is_feature_specific": false,
+      "is_system_segment": false,
+      "priority": 0,
+      "segment": 10,
+      "segment_managed_by": "",
+      "segment_name": "beta_testers",
+      "uuid": "7afaafd8-89c8-4b86-949d-5e5358b1b159"
+     },
+     {
+      "environment": 19,
+      "id": 39,
+      "is_feature_specific": false,
+      "is_system_segment": false,
+      "priority": 1,
+      "segment": 9,
+      "segment_managed_by": "",
+      "segment_name": "vip_users",
+      "uuid": "06c6ccdd-7b3c-4be1-a4ce-553c3e37d454"
+     }
+    ]
+   },
+   "featurestates": {
+    "count": 3,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.274887Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "b5d13b86-703c-4d01-900b-40cb462d5051",
+      "feature": 327,
+      "feature_segment": null,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "default",
+       "type": "unicode"
+      },
+      "id": 724,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.274902Z",
+      "uuid": "340cee02-3ac6-479f-b0b5-289b388bcbc5",
+      "version": null
+     },
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.289680Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "b5d13b86-703c-4d01-900b-40cb462d5051",
+      "feature": 327,
+      "feature_segment": 39,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "vip banner",
+       "type": "unicode"
+      },
+      "id": 725,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.352956Z",
+      "uuid": "c9af3a06-1278-4a2c-8045-5a73e51cdec5",
+      "version": null
+     },
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.300629Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "b5d13b86-703c-4d01-900b-40cb462d5051",
+      "feature": 327,
+      "feature_segment": 40,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "beta banner",
+       "type": "unicode"
+      },
+      "id": 726,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.327263Z",
+      "uuid": "b172b823-d7dd-4129-8883-72819c2f5618",
+      "version": null
+     }
+    ]
+   }
+  },
+  "checkout_button_text": {
+   "feature_segments": {
+    "count": 0,
+    "next": null,
+    "previous": null,
+    "results": []
+   },
+   "featurestates": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.625181Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "7d402f66-1bf8-4a96-a828-7ace520f5b65",
+      "feature": 324,
+      "feature_segment": null,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "Pay now",
+       "type": "unicode"
+      },
+      "id": 727,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.635749Z",
+      "uuid": "c5bfc919-f26b-4975-b956-b7da83400f85",
+      "version": null
+     }
+    ]
+   }
+  },
+  "free_shipping": {
+   "feature_segments": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "environment": 19,
+      "id": 41,
+      "is_feature_specific": false,
+      "is_system_segment": false,
+      "priority": 0,
+      "segment": 9,
+      "segment_managed_by": "",
+      "segment_name": "vip_users",
+      "uuid": "4a62e7e6-62a8-48cf-b1c3-34d47f11a367"
+     }
+    ]
+   },
+   "featurestates": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.941437Z",
+      "deleted_at": null,
+      "enabled": false,
+      "environment": 19,
+      "environment_feature_version": "1c9199d2-7eb6-415d-ab99-1747257c8a09",
+      "feature": 326,
+      "feature_segment": null,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": null,
+       "type": "unicode"
+      },
+      "id": 728,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.941450Z",
+      "uuid": "5f0b72cd-1701-4afb-9c3e-97e50b1c5aad",
+      "version": null
+     },
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:13.968508Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "1c9199d2-7eb6-415d-ab99-1747257c8a09",
+      "feature": 326,
+      "feature_segment": 41,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "free",
+       "type": "unicode"
+      },
+      "id": 729,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [],
+      "updated_at": "2026-11-28T15:21:13.968518Z",
+      "uuid": "e76fb900-a7a0-4e33-81d2-5aa7bd79b1aa",
+      "version": 1
+     }
+    ]
+   }
+  },
+  "pricing_page": {
+   "feature_segments": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "environment": 19,
+      "id": 42,
+      "is_feature_specific": false,
+      "is_system_segment": false,
+      "priority": 0,
+      "segment": 9,
+      "segment_managed_by": "",
+      "segment_name": "vip_users",
+      "uuid": "5cb91d82-6188-4966-aa02-8dede374a424"
+     }
+    ]
+   },
+   "featurestates": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": [
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:14.683043Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "e3df2c90-ca03-4b98-a0f7-d45656617994",
+      "feature": 325,
+      "feature_segment": null,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "control",
+       "type": "unicode"
+      },
+      "id": 731,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [
+       {
+        "id": 45,
+        "multivariate_feature_option": 7,
+        "percentage_allocation": 50.0
+       },
+       {
+        "id": 46,
+        "multivariate_feature_option": 8,
+        "percentage_allocation": 50.0
+       }
+      ],
+      "updated_at": "2026-11-28T15:21:14.719636Z",
+      "uuid": "1ab50001-2c6b-4b41-91dd-a2e064a3f608",
+      "version": null
+     },
+     {
+      "change_request": null,
+      "created_at": "2026-11-28T15:21:14.700220Z",
+      "deleted_at": null,
+      "enabled": true,
+      "environment": 19,
+      "environment_feature_version": "e3df2c90-ca03-4b98-a0f7-d45656617994",
+      "feature": 325,
+      "feature_segment": 42,
+      "feature_state_value": {
+       "boolean_value": null,
+       "integer_value": null,
+       "string_value": "control",
+       "type": "unicode"
+      },
+      "id": 732,
+      "identity": null,
+      "live_from": null,
+      "multivariate_feature_state_values": [
+       {
+        "id": 47,
+        "multivariate_feature_option": 7,
+        "percentage_allocation": 30.0
+       },
+       {
+        "id": 48,
+        "multivariate_feature_option": 8,
+        "percentage_allocation": 70.0
+       }
+      ],
+      "updated_at": "2026-11-28T15:21:14.766097Z",
+      "uuid": "c957f2ea-f95f-4f06-b1cb-8896b6085eb5",
+      "version": null
+     }
+    ]
+   }
+  }
+ },
+ "v2_versioning": true
+}

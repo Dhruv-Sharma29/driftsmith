@@ -70,6 +70,38 @@ class Snapshot:
                    v2_versioning, requires_change_requests)
 
 
+def _decode(typed: dict) -> Value:
+    # By `type` only: a stale field of another type can linger on a state (02-flagsmith-api Q7).
+    return {"int": typed.get("integer_value"), "bool": typed.get("boolean_value")}.get(
+        typed.get("type"), typed.get("string_value"))
+
+
+def _weights(state: dict, keep_zero: bool) -> tuple[tuple[int, float], ...]:
+    return tuple(sorted((m["multivariate_feature_option"], float(m["percentage_allocation"]))
+                        for m in state["multivariate_feature_state_values"]
+                        if keep_zero or float(m["percentage_allocation"])))
+
+
+def flag_from_states(feature_id: int, feature_name: str, states: list[dict],
+                     feature_segments: list[dict]) -> FlagState:
+    """One flag from GET /features/featurestates/?environment=&feature= (TYPED values) and
+    GET /features/feature-segments/?environment=&feature=.
+
+    Both read the database directly. The document may come from a cache (02-flagsmith-api Q10),
+    so apply uses this to check it. Normalised exactly like `from_document`.
+    """
+    segs = {s["id"]: s for s in feature_segments}
+    own = [s for s in states if s.get("identity") is None]  # the list includes identity overrides
+    [default] = [s for s in own if not s.get("feature_segment")]
+    overrides = [SegmentOverride(segs[s["feature_segment"]]["segment"], segs[s["feature_segment"]]["segment_name"],
+                                 segs[s["feature_segment"]]["priority"], s["enabled"],
+                                 _decode(s["feature_state_value"]), _weights(s, keep_zero=False))
+                 for s in own if s.get("feature_segment")]
+    return FlagState(feature_id, feature_name, default["enabled"], _decode(default["feature_state_value"]),
+                     _weights(default, keep_zero=True),
+                     tuple(sorted(overrides, key=lambda o: (o.priority, o.segment_id))))
+
+
 def variant_labels(doc: dict) -> dict[int, str]:
     """Multivariate option id -> its value, for readable output ("variant_a=50%")."""
     return {m["multivariate_feature_option"]["id"]: str(m["multivariate_feature_option"]["value"])
