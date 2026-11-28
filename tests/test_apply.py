@@ -248,7 +248,7 @@ def test_preview_is_computed_from_desired_not_from_the_reviewed_changes(monkeypa
 
 
 def test_ctrl_c_mid_apply_still_verifies_audits_and_prints_restore(run):
-    code, writer, out, state = run(FakeApi(PROD), fail_on="new_checkout", exc=KeyboardInterrupt())
+    code, _, out, state = run(FakeApi(PROD), fail_on="new_checkout", exc=KeyboardInterrupt())
     assert code == 1 and "interrupted (Ctrl-C)" in out and "FAILED" in out
     assert "--project Shop" in out  # the restore command works when the key sees several projects
     statuses = {f["name"]: f["status"] for f in json.loads((state / "audit.jsonl").read_text())["features"]}
@@ -275,7 +275,7 @@ def test_cached_document_cannot_hide_a_concurrent_edit(run, tmp_path):
 
 def test_verify_reads_past_a_cached_document(run):
     """Writes landed but the cached document still shows the old state: VERIFIED, with a note."""
-    code, _, out, state = run(FakeApi(PROD, cached=True))
+    code, _, out, _ = run(FakeApi(PROD, cached=True))
     assert code == 0 and "VERIFIED" in out and "MISMATCH" not in out
     assert "still shows the old state of 2 feature(s)" in out
 

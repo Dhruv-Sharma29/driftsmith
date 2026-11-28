@@ -8,7 +8,7 @@ import re
 import shlex
 import sys
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__, config, plan as planmod, render
@@ -27,13 +27,17 @@ class Refused(Exception):
 # --- environment / API helpers -----------------------------------------------------------
 
 def load_dotenv(path=Path(".env")) -> None:
-    """Fill FLAGSMITH_* from ./.env if not already set. Never prints values."""
+    """Fill FLAGSMITH_* from ./.env if not already set. Never prints values.
+    Accepts `export KEY=value` and quoted values, as most .env files use them."""
     if not path.is_file():
         return
     for line in path.read_text().splitlines():
-        k, sep, v = line.partition("=")
+        k, sep, v = line.strip().removeprefix("export ").partition("=")
+        k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
         if sep and k.startswith("FLAGSMITH_") and k not in os.environ:
-            os.environ[k] = v.strip()
+            os.environ[k] = v
 
 
 def make_client(read_only: bool) -> Client:
@@ -89,7 +93,7 @@ def load_ignore(path: str | None):
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # --- commands ----------------------------------------------------------------------------
@@ -103,9 +107,10 @@ def cmd_diff(args, api, out) -> int:
     if args.format == "json":
         print(render.to_json(changes), file=out)
     elif args.format == "md":
-        print(render.markdown(changes, args.source, args.target, args.show_ignored, labels), file=out)
+        print(render.markdown(changes, args.source, args.target, args.show_ignored, labels, args.redact_values),
+              file=out)
     else:
-        print(render.table(changes, args.show_ignored, labels), file=out)
+        print(render.table(changes, args.show_ignored, labels, args.redact_values), file=out)
     return 1 if has_drift(changes) else 0
 
 
@@ -370,6 +375,9 @@ def parser() -> argparse.ArgumentParser:
     d.add_argument("source"); d.add_argument("target")
     d.add_argument("--format", choices=("table", "md", "json"), default="table")
     d.add_argument("--show-ignored", action="store_true")
+    d.add_argument("--redact-values", action="store_true",
+                   help="hide flag values in table/md output (e.g. a PR comment on a public repo); "
+                        "on/off, weights and order still show")
     common(d)
 
     pl = sub.add_parser("plan", help="write a reviewable plan file")

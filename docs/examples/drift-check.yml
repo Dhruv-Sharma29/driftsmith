@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4 # only needed if you keep a .driftsmith.toml in the repo
-      - uses: OWNER/driftsmith@main # replace OWNER with the repo that hosts driftsmith
+      - uses: Dhruv-Sharma29/driftsmith@main # or pin a release tag, e.g. @v1
         with:
           api-url: ${{ secrets.FLAGSMITH_API_URL }}
           api-key: ${{ secrets.FLAGSMITH_API_KEY }}
@@ -25,3 +25,4 @@ jobs:
           target: production
           project: Shop
           pr-comment: "true"
+          redact-values: "false" # "true" hides flag values, e.g. when the repo is public

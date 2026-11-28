@@ -34,3 +34,14 @@ def test_response_timeout_becomes_api_error_without_the_key():
     with pytest.raises(ApiError, match="no complete response") as e:
         Client("http://x", "secret-key", opener=opener).get("/y/")
     assert "secret-key" not in str(e.value)
+
+
+def test_requests_carry_a_driftsmith_user_agent():
+    seen = {}
+
+    def opener(req, timeout):
+        seen["ua"] = req.get_header("User-agent")
+        return Resp(b"[]")
+
+    Client("http://x", "k", opener=opener).get("/y/")
+    assert seen["ua"].startswith("driftsmith/")
