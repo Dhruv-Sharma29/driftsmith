@@ -1,0 +1,7 @@
+# Override for demo/evidence.sh §6: Flagsmith caching the environment document for 60 s,
+# a documented setting for servers whose SDKs use local evaluation (02-flagsmith-api Q10).
+#   docker compose -p driftsmith -f demo/docker-compose.yml -f demo/docker-compose.cache.yml up -d --no-deps flagsmith
+services:
+  flagsmith:
+    environment:
+      CACHE_ENVIRONMENT_DOCUMENT_SECONDS: "60"

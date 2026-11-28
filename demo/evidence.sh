@@ -11,6 +11,13 @@ opts=(--project Shop --config demo/.driftsmith.toml)
 mkdir -p docs/evidence
 
 note() { printf '\n## %s\n' "$*"; }
+# (Re)start the flagsmith service with the given compose files and wait until it answers.
+flagsmith() {
+  local args=(); for f in "$@"; do args+=(-f "$f"); done
+  docker compose -p driftsmith "${args[@]}" up -d --no-deps flagsmith >/dev/null 2>&1
+  for _ in $(seq 1 60); do curl -sf http://localhost:8000/health/liveness/ >/dev/null && return; sleep 2; done
+  echo "flagsmith did not come back"; return 1
+}
 ds()   { printf '\n$ driftsmith %s\n' "$*"; set +e; $DS "$@" 2>&1; echo "[exit $?]"; set -e; }
 
 {
@@ -46,6 +53,20 @@ ds()   { printf '\n$ driftsmith %s\n' "$*"; set +e; $DS "$@" 2>&1; echo "[exit $
   ds apply "$tmp/plan.json" --yes
   ds diff staging production "${opts[@]}"
   $PY demo/admin.py versions production
+
+  note "6. Flagsmith caches the environment document (CACHE_ENVIRONMENT_DOCUMENT_SECONDS=60)"
+  trap 'flagsmith demo/docker-compose.yml' EXIT  # always back to the normal settings
+  flagsmith demo/docker-compose.yml demo/docker-compose.cache.yml
+  echo "# a colleague edits production after plan; the cached document still shows the old value"
+  $PY demo/seed.py | head -1
+  ds plan staging production "${opts[@]}" -o "$tmp/plan.json"
+  $PY demo/admin.py set-value production checkout_button_text "Colleague edit"
+  ds apply "$tmp/plan.json" --yes
+  $PY demo/admin.py get-value production checkout_button_text
+  echo "# no edit: apply writes, verifies past the cache, and says the document lags"
+  $PY demo/seed.py | head -1
+  ds plan staging production "${opts[@]}" -o "$tmp/plan.json"
+  ds apply "$tmp/plan.json" --yes
 } 2>&1 | sed "s|$tmp|<tmp>|g" > "$OUT"
 
 rm -rf "$tmp"
