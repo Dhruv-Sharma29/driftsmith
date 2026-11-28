@@ -83,6 +83,57 @@ traceback, and `apply`'s confirmation prompt had the same flaw. Both now cancel 
 write nothing (`test_ctrl_d_or_ctrl_c_cancels_instead_of_crashing`,
 `test_apply_confirmation_ctrl_d_is_not_confirmed`).
 
+## Found in a review against the live instance (2026-11-28)
+
+A review replayed `demo/evidence.sh` from scratch (every result matched), then probed edge
+cases live. Each fix below has a test; the live ones are in `evidence/live-run.txt` §6.
+
+### 12. A cached document defeated the stale check (Q10)
+
+With `CACHE_ENVIRONMENT_DOCUMENT_SECONDS=60`, a dashboard edit after `plan` was overwritten with
+no refusal, the backup held the old state, and verify said MISMATCH after good writes. Apply now
+checks planned features against `features/featurestates` + `feature-segments` right before
+writing, and uses them to verify wherever the document disagrees (ADR-011). Those endpoints also
+list identity overrides, which `flag_from_states` skips (`test_live_reads_ignore_identity_overrides`,
+on a real capture). The first version also checked before the prompt and verified every feature
+this way; at 300 features that quadrupled the requests and took minutes, so it was trimmed to one
+pass (`test_uncached_reads_cost_one_request_per_planned_feature`).
+
+### 13. The confirmation checked the plan file's name
+
+`apply` resolved the target by key but asked for the name written in the plan, so a mixed-up
+plan could ask for "staging" and write to production. It now refuses unless the names agree
+(`test_plan_naming_another_environment_is_refused`). The same field named the backup file;
+names are sanitised now (`test_backup_stays_inside_the_state_dir_for_any_environment_name`).
+
+### 14. You see what will be written before confirming
+
+The prompt only counted features. It now shows the change table, computed from `desired`
+against the live target rather than from the plan's review-only `changes`
+(`test_preview_is_computed_from_desired_not_from_the_reviewed_changes`).
+
+### 15. Ctrl-C and long applies
+
+`KeyboardInterrupt` isn't an `Exception`, so Ctrl-C after the first write skipped verify,
+the audit record and the restore command. It is handled like a failure now, and each feature
+is printed as it is written (`test_ctrl_c_mid_apply_still_verifies_audits_and_prints_restore`).
+300 features take a few minutes, so progress matters.
+
+### 16. Rollback restored too much, from anywhere
+
+`plan --from-snapshot` planned every difference since the backup (reverting other people's
+later edits) and accepted a backup of any environment. Backups now record what their apply
+wrote, rollback is limited to that, and another environment's backup is refused
+(`tests/test_rollback.py`; checked live).
+
+### 17. Same-named segments hid a reorder (Q11)
+
+Order was compared by segment name; Flagsmith allows duplicates. Compared by id now.
+
+Smaller ones: `.env` quotes and `export`, a `User-Agent`, `setuptools>=77`, Markdown values as
+code spans, `--redact-values`, the action's private venv, CI on Python 3.11–3.13 plus the
+evidence run.
+
 ## How the work was split
 
 Phase 0 (environment, API verification, fixtures) and the I/O layer (`client`, `writers`,

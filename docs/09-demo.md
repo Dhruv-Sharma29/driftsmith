@@ -30,7 +30,7 @@ Fixing all of this by hand in the dashboard took 27 clicks, 1 drag and 6 typed v
 | 1:10–1:40 | **Edit production in the dashboard**, then `driftsmith apply plan.json` → `REFUSED: target changed since plan` | "If someone changes prod after you review, driftsmith won't overwrite their change." |
 | 1:40–2:10 | Re-plan → apply → backup path → `VERIFIED: 0 drift`, and the dashboard now matches | "It doesn't trust a 200 OK. It reads prod back and checks." |
 | 2:10–2:35 | GitHub Action run fails on drift, Markdown summary in the job | "In CI it runs on a schedule, so drift gets caught before a customer finds it." |
-| 2:35–2:55 | README: install from the repo, the self-hosted docker compose | "Python standard library only, 108 tests, verified on self-hosted Flagsmith." |
+| 2:35–2:55 | README: install from the repo, the self-hosted docker compose | "Python standard library only, tested in CI against a real self-hosted Flagsmith." |
 
 ## Recording checklist
 

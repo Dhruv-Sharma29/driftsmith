@@ -32,7 +32,8 @@ write or backup (`test_stale_plan_refused_before_any_write_or_backup`; live in
 `evidence/live-run.txt` §2), and checked again after the confirmation prompt, which can stay
 open for minutes (`test_target_changed_while_the_prompt_was_open_is_refused`). Flagsmith has no server-side compare-and-swap, so a few
 milliseconds between the check and the first write can't be closed from outside. Verification
-then reports any resulting mismatch. **Residual risk, documented.**
+then reports any resulting mismatch. **Residual risk, documented.** The check itself was not
+enough on a server that caches the environment document; see R11.
 
 ### R4 — Half-applied features on v1 *(low likelihood, medium impact)*
 
@@ -49,10 +50,22 @@ the project (`test_change_request_environments_refused`, both cases).
 
 ### R6 — Flagsmith API changes *(medium over time)*
 
-Version 2.295.2 is pinned in `demo/docker-compose.yml`. Only `Snapshot.from_document` knows
-the JSON shape, so a format change breaks in one place, and the fixture tests catch it.
-Writers depend on the seven verified quirks ([02](02-flagsmith-api.md)). A Flagsmith fix to
-Q1 would be harmless, since a full PUT still works.
+Version 2.295.2 is pinned in `demo/docker-compose.yml`. Only `model.py` knows the JSON shape,
+so a format change breaks in one place, and the fixture tests catch it. Writers depend on the
+verified quirks ([02](02-flagsmith-api.md)). A Flagsmith fix to Q1 would be harmless, since a
+full PUT still works.
+
+### R11 — Deciding on a cached copy of the target *(realised in review, high impact)*
+
+Flagsmith may serve the environment document from a cache (02 Q10). Reproduced live with a 60 s
+cache: the stale check passed on the cached copy and a colleague's edit was overwritten, the
+backup held the old state, and verify reported MISMATCH after good writes, pointing at a rollback
+that would have made things worse.
+
+**Mitigation:** planned features are checked against uncached reads right before writing, and
+verified against them wherever the document disagrees (ADR-011, I8; `evidence/live-run.txt` §6).
+**Residual:** `diff` and `plan` can show state up to the cache age old; apply then refuses
+instead of acting on it.
 
 ## Delivery risks
 

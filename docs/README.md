@@ -12,9 +12,9 @@ use them as reference. To run things, start with [start.md](../start.md).
 | # | Doc | What it settles |
 | --- | --- | --- |
 | 00 | [Charter](00-charter.md) | The problem, scope and non-goals, success criteria mapped to tests and evidence |
-| 01 | [Architecture](01-architecture.md) | Pure core and I/O shell, data model, diff → plan → apply, writers, the 7 safety rules |
-| 02 | [Flagsmith API](02-flagsmith-api.md) | Every endpoint used, verified live, and the 7 quirks that shaped the design |
-| 03 | [Decisions](03-decisions.md) | ADR-000 to ADR-010: what was chosen, why, what would change it |
+| 01 | [Architecture](01-architecture.md) | Pure core and I/O shell, data model, diff → plan → apply, writers, the 8 safety rules |
+| 02 | [Flagsmith API](02-flagsmith-api.md) | Every endpoint used, verified live, and the 11 quirks that shaped the design |
+| 03 | [Decisions](03-decisions.md) | ADR-000 to ADR-011: what was chosen, why, what would change it |
 | 04 | [Evaluation](04-evaluation.md) | What was tested and how, live and CI results, what the results do not show |
 | 05 | [Risks](05-risks.md) | Product and delivery risks, claim hygiene, the question to have an answer for |
 | 06 | [Roadmap](06-roadmap.md) | Phase status with evidence, definition of done item by item, what's next |
@@ -44,12 +44,12 @@ why every apply ends with verification.
 
 ## Status
 
-**20 of 21 plan tasks done** ([tasks.md](tasks.md)).
-- 108 tests pass.
-- CI on GitHub is green, including an end-to-end job that starts self-hosted Flagsmith inside
-  the runner (run `45851881770`).
-- [evidence/live-run.txt](evidence/live-run.txt) records the full story against the local
-  instance: diff, stale refusal, verified apply, rollback, and the v2 write path.
+Every task but the submission is done ([tasks.md](tasks.md)).
+- The unit tests pass on Python 3.11–3.13; none touch the network.
+- CI starts self-hosted Flagsmith inside the runner, runs the action and `apply` against it, then
+  replays [evidence/live-run.txt](evidence/live-run.txt) and checks every result.
+- That evidence covers diff, stale refusal, verified apply, rollback, the v2 write path, and a
+  server that caches the environment document.
 
 Still open: the submission (due Nov 29, 8 PM IST). The [demo video](https://youtu.be/whrYX1nAGUg) is up and the repo is public.
 See [06-roadmap.md](06-roadmap.md).

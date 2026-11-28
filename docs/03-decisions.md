@@ -25,8 +25,8 @@ can't offer.
 **Decision.** Python 3.11+. `urllib.request` for HTTP, `argparse` for the CLI, `tomllib` for
 config, `dataclasses` for the model. pytest is the only dev dependency.
 
-**Why.** The team already ships Python (Reflow: 425 backend tests). With zero runtime
-dependencies, `pipx install` can't break on a version conflict, and the code is fast to audit.
+**Why.** The team already works in Python. With zero runtime dependencies, `pipx install`
+can't break on a version conflict, and the code is fast to audit.
 
 **Rejected.** Go, to match the official Flagsmith CLI: a better long-term fit, but unfamiliar
 in a 4-day window. `httpx`/`click`: nice to have, not needed.
@@ -42,7 +42,7 @@ dataclasses. Only `client`, `writers` and `cli` do I/O.
 
 **Why.** The bugs that matter here are wrong decisions: a missed difference, or writing a field
 that shouldn't change. Pure functions let us test those on captured JSON fixtures with no
-server. Reflow followed the same rule: *rules decide, the executor acts*.
+server: *rules decide, the executor acts*.
 
 ---
 
@@ -75,6 +75,9 @@ see. Verified in `api/environments/views.py` (`get_document`) and used by
 **Verified 2026-11-26.** Segment overrides are in `project.segments[].feature_states` with
 `feature_segment.priority`. The document has no feature-segment ids, so only the v1 writer
 does an extra lookup, at apply time.
+
+**Amended 2026-11-28 (ADR-011).** The document may be a cached copy (Q10). `diff` and `plan`
+still read it; `apply` no longer relies on it alone.
 
 ---
 
@@ -136,3 +139,29 @@ exits 1.
 
 **Why.** A `200 OK` from the API doesn't prove the flag ended up in the state we intended.
 Verifying by re-reading is the only honest success signal.
+
+---
+
+## ADR-011: Apply's safety reads bypass the document cache
+
+**Context.** Flagsmith can serve the environment document from a cache
+(`CACHE_ENVIRONMENT_DOCUMENT_SECONDS`, `CACHE_ENVIRONMENT_DOCUMENT_MODE=PERSISTENT`), and in
+the default mode writes don't clear it (02 Q10). Reproduced live: the stale-plan check passed
+on the cached copy and a colleague's edit was overwritten, the backup held the old state, and
+verify reported MISMATCH after writes that had all landed.
+
+**Decision.** Right before writing (after the confirmation), `apply` reads each planned
+feature from `/features/featurestates/?environment=&feature=` (plus `/features/feature-segments/…`
+when it has overrides), which read the database, and builds the same `FlagState`
+(`model.flag_from_states`). The document must equal those reads, or apply refuses and writes
+nothing. Verification reads the document first and, for any feature where it disagrees with the
+plan, the uncached endpoints; if only the document lags, apply says so.
+
+**Trade-off.** One or two extra GETs per planned feature. A first version checked before and
+after the prompt and verified everything this way: four times the requests, minutes at 300
+features. Before the prompt only the document is read, so on a caching server you may confirm a
+preview that is out of date; you are still refused before anything is written. A second apply
+inside the cache window is refused until the cache refreshes. Both beat a silent overwrite. `diff` and `plan` keep the single document read (one request per environment); a
+plan made from a stale copy is caught at apply.
+
+**Revisit if** Flagsmith offers a cache-bypassing document read for admin clients.

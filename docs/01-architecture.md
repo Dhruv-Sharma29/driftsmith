@@ -48,6 +48,7 @@ class SegmentOverride:
     priority: int                 # lower number = evaluated first
     enabled: bool
     value: str | int | bool | None
+    variants: tuple[tuple[int, float], ...]   # this segment's own MV weights; 0% rows dropped
 
 @dataclass(frozen=True)
 class FlagState:
@@ -68,8 +69,9 @@ class Snapshot:
     flags: Mapping[str, FlagState]   # keyed by feature name
 ```
 
-`Snapshot.from_document(doc)` is the **only** code that knows the shape of Flagsmith's JSON.
-If Flagsmith changes its format, only this function changes.
+`Snapshot.from_document(doc)` and `flag_from_states(...)` (the same `FlagState` built from the
+uncached per-feature endpoints, used by apply's checks) are the **only** code that knows the
+shape of Flagsmith's JSON. If Flagsmith changes its format, only `model.py` changes.
 
 Identity overrides are deliberately left out of the model. They belong to individual users in
 one environment and are not something you promote (see ADR-007).
@@ -118,22 +120,32 @@ Exit codes: `0` no drift · `1` drift found · `2` usage or API error.
 ### apply (writes)
 
 ```
-1. load plan, check version
+1. load plan, check version; the plan's target name must be the name of the environment its
+   key points at                                    ──► REFUSE otherwise (the prompt asks for it)
 2. fetch target ──► fingerprint ≠ plan's?        ──► REFUSE (stale plan, re-run plan)
 3. target requires change requests?              ──► REFUSE (would bypass approvals)
-4. confirm: type the target env name, or pass --yes
-   then fetch target again and repeat 2-3          (it may have changed while the prompt was open)
-5. write backup: .driftsmith/backups/<env>-<ts>.json   (full target snapshot; -1, -2 ... if the name is taken)
-6. writer = V2Writer if snapshot.v2_versioning else V1Writer
+4. print the changes that will be written: diff(merge(current, desired), current)
+5. confirm: type the target env name, or pass --yes
+6. repeat 2-3                                      (the target may have changed while the prompt was open),
+   then re-read the planned features from the uncached endpoints; document disagrees?
+                                                 ──► REFUSE (cached or lagging document, Q10)
+7. write backup: .driftsmith/backups/<env>-<ts>.json   (full document + the planned features and
+   aspects; the name is sanitised; -1, -2 ... if taken)
+8. writer = V2Writer if snapshot.v2_versioning else V1Writer
    for feature in plan (sorted by name):
-       writer.apply(feature, desired)   ── stop at the first error of any kind; 7-8 still run
-7. fetch target again ──► diff(desired, actual) must be empty ──► VERIFIED / MISMATCH
-8. append one record to .driftsmith/audit.jsonl
+       writer.apply(feature, desired)   ── print its status; stop at the first error of any kind,
+                                           Ctrl-C included; 9-10 still run
+9. re-read the document; for applied features where it disagrees with the plan, re-read them
+   from the uncached endpoints ──► diff(expected, actual) must be empty ──► VERIFIED / MISMATCH / FAILED
+   (and a note if the document still shows the old state: SDKs get it when the cache refreshes)
+10. append one record to .driftsmith/audit.jsonl
 ```
 
 If a run fails partway, the report shows `applied / failed / not attempted` for each feature,
-plus the backup path. Running `driftsmith plan --from-snapshot <backup> production` produces a
-rollback plan. Rollback goes through the same reviewed path, with no special code.
+plus the command to restore. `driftsmith plan --from-snapshot <backup> production` produces a
+rollback plan that covers only the features and aspects that apply wrote, and only for the
+environment the backup came from. Rollback goes through the same reviewed path, with no special
+code.
 
 ## 4. Writers (`writers.py`): Strategy pattern, two implementations
 
@@ -169,6 +181,7 @@ exactly two writers.
 | I5 | A backup exists before the first write | `apply` step 5 |
 | I6 | Success is reported only after re-reading the target and finding zero drift | `apply` step 7 |
 | I7 | API keys are never logged, written to the plan, the audit log, or a backup | `client.py`, `plan.py` |
+| I8 | Safety decisions never rest on a cached document: planned features are checked against uncached reads right before writing, and a document that disagrees after writing is checked against them too | `apply` steps 6 and 9 (`live_flags`, `flag_from_states`) |
 
 ## 6. Ignore rules (`.driftsmith.toml`)
 
@@ -189,10 +202,12 @@ so they are visible when needed.
 
 ## 7. GitHub Action (`action.yml`)
 
-A composite action: `pip install driftsmith`, then `driftsmith diff $SOURCE $TARGET --format md`
-written to `$GITHUB_STEP_SUMMARY`. The job fails on exit code `1`. Inputs: `api-url`,
-`api-key` (from repo secrets), `source`, `target`, `project`, `config`. **The action never
-runs apply.** Promotion stays a step a person runs on purpose.
+A composite action: installs driftsmith from the action's own checkout into a private venv
+(setup-python with `update-environment: false`, so the caller's Python is untouched), then
+`driftsmith diff $SOURCE $TARGET --format md` written to `$GITHUB_STEP_SUMMARY`. The job fails
+on exit code `1`. Inputs: `api-url`, `api-key` (from repo secrets), `source`, `target`,
+`project`, `config`, `pr-comment`, `redact-values`. **The action never runs apply.** Promotion
+stays a step a person runs on purpose.
 
 ## 8. Repo layout
 
