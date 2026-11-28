@@ -51,7 +51,7 @@ why every apply ends with verification.
 - [evidence/live-run.txt](evidence/live-run.txt) records the full story against the local
   instance: diff, stale refusal, verified apply, rollback, and the v2 write path.
 
-Still open: the demo video, then the public repo and submission (due Nov 29, 8 PM IST).
+Still open: the submission (due Nov 29, 8 PM IST). The [demo video](https://youtu.be/whrYX1nAGUg) is up and the repo is public.
 See [06-roadmap.md](06-roadmap.md).
 
 ## Conventions used in these docs

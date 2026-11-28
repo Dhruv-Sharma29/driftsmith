@@ -23,7 +23,7 @@ Phases and exit checks are in [PLAN.md](../PLAN.md). Status: `todo` · `work` ·
 | 017 | action.yml + example workflow                | 3     | done   |       |
 | 018 | demo/seed.py                                 | 3     | done   |       |
 | 019 | README final + screenshots                   | 4     | done   |       |
-| 020 | Record + upload demo video                   | 4     | todo   |       |
-| 021 | Public repo + submit by 4 PM IST             | 4     | todo   |       |
+| 020 | Record + upload demo video                   | 4     | done   | https://youtu.be/whrYX1nAGUg |
+| 021 | Public repo + submit by 4 PM IST             | 4     | work   | repo public; submission pending |
 | 022 | Action: drift report as one PR comment       | 4     | done   |       |
 | 023 | Compare + promote MV weights on overrides    | 4     | done   |       |

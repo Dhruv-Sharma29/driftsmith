@@ -9,9 +9,11 @@ Fixing the demo's drift by hand in the Flagsmith dashboard took **27 clicks, a d
 values**. With driftsmith it is `plan -i`, then `apply` and typing the environment name
 ([measured](docs/04-evaluation.md#time-saved-measured-2026-11-27), a lower bound for the dashboard).
 
+**[Watch the demo video (2:36)](https://youtu.be/whrYX1nAGUg)**
+
 ![driftsmith: diff finds the drift, a stale plan is refused, then apply is VERIFIED and no drift remains](docs/img/demo.gif)
 
-> **Status:** working end to end. 21 of 23 plan tasks are done; the demo video is pending.
+> **Status:** working end to end, with a [demo video](https://youtu.be/whrYX1nAGUg).
 > It has been verified only on **self-hosted Flagsmith 2.295.2**; Flagsmith Cloud uses the same
 > API but wasn't run. It compares two environments within one project, and identity overrides
 > are out of scope. driftsmith is not affiliated with Flagsmith.

@@ -10,7 +10,7 @@ Phases are [PLAN.md](../PLAN.md)'s; [tasks.md](tasks.md) is the task-level statu
 | 1 | Read path | `diff` correct on all four aspects against the live instance | `test_diff.py`, `test_model.py`; `evidence/live-run.txt` §1 | **Done** |
 | 2 | Write path (v1) | Plan, apply, stale/CR refusal, backup, verify, audit | `test_plan.py`, `test_writers.py`, `test_apply.py`; `evidence/live-run.txt` §2–4 | **Done** |
 | 3 | v2 + CI | v2 writer live; action fails on drift in a real GitHub run | `evidence/live-run.txt` §5; CI run `45851881770` | **Done** |
-| 4 | Ship | README, demo video, public repo, submission | README ✅; video ⏳; public + submit ⏳ | **In progress** |
+| 4 | Ship | README, demo video, public repo, submission | README ✅; [video](https://youtu.be/whrYX1nAGUg) ✅; public ✅; submit ⏳ | **In progress** |
 
 ## PLAN.md "how we'll know it works", item by item
 
