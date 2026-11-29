@@ -3,6 +3,9 @@
 .driftsmith/
 __pycache__/
 *.egg-info/
+build/
+dist/
+.coverage
 .pytest_cache/
 plan.json
 # local agent pointer (kept out of the repo)

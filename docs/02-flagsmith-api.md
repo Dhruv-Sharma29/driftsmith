@@ -20,8 +20,8 @@ Legend: ✅ verified live · ⚠️ verified, with a quirk the code must handle
 | List environments | `GET /api/v1/environments/?project={id}` | ✅ | Paginated `{results: [...]}`; each item has `id`, `name`, `api_key`, `use_v2_feature_versioning`, `minimum_change_request_approvals` · `environments.json` |
 | Environment detail | `GET /api/v1/environments/{api_key}/` | ✅ | Same fields as the list |
 | **Environment document** | `GET /api/v1/environments/{api_key}/document/` | ⚠️ | `doc_*.json`. See [Document shape](#document-shape) |
-| Feature segments (override IDs) | `GET /api/v1/features/feature-segments/?environment={env_id}&feature={feature_id}` | ✅ | `{id, segment, priority, segment_name}` · `api/feature_segments_staging_f1.json` |
-| Feature states including overrides | `GET /api/v1/features/featurestates/?environment={env_id}&feature={feature_id}` | ✅ | Returns the default **and** override states (`feature_segment` = feature-segment ID) |
+| Feature segments (override IDs) | `GET /api/v1/features/feature-segments/?environment={env_id}&feature={feature_id}` | ✅ | `{id, segment, priority, segment_name}` · `api/feature_segments_staging_f1.json`. On v2 environments only the live version's rows (✅ 2026-11-28) |
+| Feature states including overrides | `GET /api/v1/features/featurestates/?environment={env_id}&feature={feature_id}` | ⚠️ | Returns the default, the override states (`feature_segment` = feature-segment ID) **and identity overrides** (`identity` set, `feature_segment` null). Values are **TYPED**; MV rows carry `multivariate_feature_option` as a bare id. Reads the database, not the document cache. On v2 environments only the live version's states (✅ 2026-11-28 · `api/live_reads_v1_staging.json`, `api/live_reads_v2_production.json`) |
 | Versions (v2) | `GET /api/v1/environments/{env_id}/features/{feature_id}/versions/` | ✅ | Numeric env id |
 
 ### Document shape
@@ -103,6 +103,9 @@ Typed objects sent to the v1 environment-default PUT are **rejected with 400**.
 | Q6 | The document has no feature-segment id | v1 writer looks ids up via `feature-segments/?environment=&feature=` |
 | Q7 | Earlier writes can leave a stale typed field behind (e.g. `integer_value: 42` on a unicode state) | Read values only through the document, which resolves the active type |
 | Q8 | v1 can't delete an override's MV weight rows: `PUT` with `[]` sets each row to 0%. v2 `[]` deletes them | A 0% option is never served, so the model drops 0% rows and both read as "no weights". Writers send 0% for options the plan doesn't have, so a partial list can't leave an old weight behind (`tests/fixtures/doc_mv_v1.json`) |
+| Q9 | On open-source installs, `PATCH /environments/{key}/` with `minimum_change_request_approvals: 1` returns **200 and keeps `null`** (2026-11-28) | The change-request refusal can't be exercised on a local instance; it is unit-tested (ADR-006) |
+| Q10 | The document endpoint serves a **cached copy** when `CACHE_ENVIRONMENT_DOCUMENT_SECONDS > 0` or `CACHE_ENVIRONMENT_DOCUMENT_MODE=PERSISTENT` (`Environment.get_environment_document`). In the default `EXPIRING` mode, feature-state writes don't clear it. It also reads through `using_database_replica` (2026-11-28) | Reproduced with a 60 s cache: a colleague's edit after `plan` passed the stale check and was overwritten; verify said MISMATCH after good writes. Apply now checks planned features against `features/featurestates` + `feature-segments`, which read the database (ADR-011, invariant I8; `evidence/live-run.txt` §6) |
+| Q11 | Two segments in one project can have the **same name** (2026-11-28) | Override order is compared by segment id, not name (`test_reorder_of_two_segments_with_the_same_name_is_drift`) |
 
 ## Not used, but checked (prior art)
 
@@ -117,4 +120,4 @@ Typed objects sent to the v1 environment-default PUT are **rejected with 400**.
 
 `minimum_change_request_approvals` is readable on both the environment and the project. Apply
 refuses when **either** is non-null (ADR-006). Creating change requests needs the optional
-`workflows_logic` package and is not attempted.
+`workflows_logic` package and is not attempted. Without it the field can't even be set (Q9).

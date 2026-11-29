@@ -97,3 +97,14 @@ def test_override_weights_only_is_a_change():
     t = flag("pricing", overrides=[ov(1, 0, True, "control", [(10, 50.0), (11, 50.0)])])
     [c] = diff(snap("s", s), snap("p", t))
     assert (c.aspect, c.kind, c.segment) == ("segment_overrides", "changed", "vip_users")
+
+
+def test_reorder_of_two_segments_with_the_same_name_is_drift():
+    """Flagsmith allows duplicate segment names (checked live); order is compared by id."""
+    from driftsmith.model import SegmentOverride
+    a, b = SegmentOverride(10, "beta", 0, True, "variant-A"), SegmentOverride(11, "beta", 1, True, "variant-B")
+    s = snap("s", flag("f", overrides=[a, b]))
+    p = snap("p", flag("f", overrides=[SegmentOverride(11, "beta", 0, True, "variant-B"),
+                                       SegmentOverride(10, "beta", 1, True, "variant-A")]))
+    [c] = diff(s, p)
+    assert (c.kind, c.before, c.after) == ("reordered", ["beta (#11)", "beta (#10)"], ["beta (#10)", "beta (#11)"])

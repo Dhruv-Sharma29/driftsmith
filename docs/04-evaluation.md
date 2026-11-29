@@ -10,14 +10,16 @@ planned state on both Flagsmith write models?
 
 | Layer | What | Where |
 | --- | --- | --- |
-| Pure core | diff, ignore rules, plan building and strict parsing, rendering, model parsing of **real captured documents** | `tests/test_diff.py` (14), `test_config.py` (8), `test_plan.py` (19), `test_render.py` (6), `test_model.py` (9) |
-| Writers | Exact request sequences and bodies for v1 and v2, using a fake transport | `tests/test_writers.py` (14) |
-| Apply pipeline | Safety rules I2–I7 against a fake API that can make writes "not take effect" | `tests/test_apply.py` (10) |
-| Per-aspect selection | `plan --interactive`: grouping, toggling, cancel (including Ctrl-D and Ctrl-C), and that the plan file holds exactly the chosen aspects | `tests/test_interactive.py` (15) |
-| Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt) |
-| Live, CI | Self-hosted Flagsmith inside the GitHub runner; action → apply → action | `.github/workflows/ci.yml`, run `45851881770` |
+| Pure core | diff, ignore rules, plan building and strict parsing, rendering (incl. redaction), model parsing of **real captured documents and live reads** | `tests/test_diff.py`, `test_config.py`, `test_plan.py`, `test_render.py`, `test_model.py` |
+| Writers and client | Exact request sequences and bodies for v1 and v2, using a fake transport; pagination, errors, User-Agent | `tests/test_writers.py`, `test_client.py` |
+| Apply pipeline | Safety rules I2–I8 against a fake API that can make writes "not take effect" or serve a cached document | `tests/test_apply.py` |
+| Rollback | Only what the apply wrote; never another environment's backup | `tests/test_rollback.py` |
+| Per-aspect selection | `plan --interactive`: grouping, toggling, cancel (including Ctrl-D and Ctrl-C), and that the plan file holds exactly the chosen aspects | `tests/test_interactive.py` |
+| CLI | `.env` loading | `tests/test_cli.py` |
+| Live, local | The whole story against self-hosted 2.295.2 | `demo/evidence.sh` → [evidence/live-run.txt](evidence/live-run.txt), checked by `demo/check-evidence.sh` |
+| Live, CI | Self-hosted Flagsmith inside the GitHub runner: action → apply → action, then `demo/evidence.sh` + `demo/check-evidence.sh`; unit tests on Python 3.11–3.13 | `.github/workflows/ci.yml` (job summary and `evidence-live-run` artifact on every run) |
 
-108 tests total, all passing (`pytest -q`). None of them touch the network.
+All tests pass (`pytest -q`); none of them touch the network.
 
 ## The seeded scenario
 
@@ -43,10 +45,23 @@ between staging and production, each a different kind:
 | §3 re-plan + `apply` (v1) | VERIFIED; `api_base_url` keeps prod's value | VERIFIED, 5 features; re-diff: `No drift (1 ignored)` |
 | §4 rollback from backup | Exact pre-apply state, including the §2 edit | VERIFIED; re-diff shows the §2 state again (`"Buy today"`) |
 | §5 apply into v2 production | VERIFIED; one version per planned feature | VERIFIED; versions 1 → 2 for the 5 planned features; `api_base_url` stays at 1 |
+| §6 document cached for 60 s; dashboard edit after `plan`, then `apply` | Refused, the edit survives | `REFUSED: … doesn't match its live feature states (checkout_button_text)`; read back live: `'Colleague edit'` |
+| §6 same cache, no edit | VERIFIED from uncached reads | VERIFIED, with `note: the environment document still shows the old state of 5 feature(s)` |
 
-CI (run `45851881770`): unit job 96 passed; the e2e job's first action step reported
-`drift=true` (5 differences), apply reported VERIFIED, and the second action step reported
-`drift=false`.
+CI runs all of this on every push and fails if any row above isn't in the output
+(`demo/check-evidence.sh`).
+
+## Scale (measured 2026-11-28)
+
+`demo/seed_scale.py 300`: 300 features, each drifted in enabled state and value (600
+differences), on an unversioned production, local Docker.
+
+| Step | Result |
+| --- | --- |
+| `diff` | 1.6 s, 600 differences |
+| `plan` | 1.5 s, 300 features |
+| `apply --yes` | 4 min 29 s, VERIFIED (every planned feature re-read from the uncached endpoints before writing) |
+| `diff` again | `No drift` |
 
 ## Time saved (measured 2026-11-27)
 
@@ -70,7 +85,8 @@ bound for the dashboard: it leaves out finding the differences in the first plac
 ## Findings that changed the design
 
 Verifying payloads against the live instance before writing code ([02](02-flagsmith-api.md))
-found seven quirks. Three of them would have shipped as silent bugs:
+found eight quirks (Q1–Q8); a later review against the live instance found three more
+(Q9–Q11). Four would have shipped as silent bugs:
 
 1. **Q1:** `PATCH` with multivariate weights returns 200 and changes nothing. A writer that
    trusted the response would report success. Fix: full-body `PUT`, plus re-reading after apply.
@@ -81,18 +97,23 @@ found seven quirks. Three of them would have shipped as silent bugs:
    Q1's full-body writes, a naive writer would push the *ignored* staging `api_base_url` into
    production. Fix: merge only planned aspects onto the current target state
    (`test_v1_enabled_only_plan_keeps_targets_ignored_value`).
+4. **Q10:** with `CACHE_ENVIRONMENT_DOCUMENT_SECONDS` set, the document is a cached copy. The
+   stale check passed on it and a colleague's edit was overwritten; verify said MISMATCH after
+   good writes. Fix: check and verify planned features against uncached reads (ADR-011,
+   `test_cached_document_cannot_hide_a_concurrent_edit`, `evidence/live-run.txt` §6).
 
 ## What the results do not show
 
-- **Scale.** The largest live run has 6 features and 2 segments. Pagination is implemented
-  (`Client.get_all` follows `next`; `test_get_all_follows_next_links`) but hasn't been tried
-  against a project with hundreds of flags. **[verify]**
+- **Scale beyond 300 features, or many segments.** The scale run has no segment overrides;
+  `apply` writes one feature at a time.
 - **Flagsmith Cloud.** Every live run was self-hosted 2.295.2. The API is the same code, but
-  Cloud wasn't run. **[verify]**
+  Cloud wasn't run, including whether its document endpoint is cached there. **[verify]**
 - **Change-request environments, live.** The refusal is unit-tested on both the environment
-  and project fields. No live instance had `workflows_logic` installed to try it end to end.
+  and project fields. Open-source Flagsmith ignores the setting (Q9), so it can't be tried locally.
+- **`PERSISTENT` cache mode and read replicas.** §6 uses the `EXPIRING` cache. The other two
+  cases go through the same cross-check but weren't reproduced.
 - **Partial-failure recovery, live.** Stopping at the first failure is unit-tested
   (`test_stops_at_first_failure_and_reports_each_feature`). A real network failure halfway
   through a v1 feature was not reproduced.
-- **Time to find the drift by hand.** The click count below assumes you already know what
+- **Time to find the drift by hand.** The click count above assumes you already know what
   differs; comparing environments in the dashboard first would add to it.

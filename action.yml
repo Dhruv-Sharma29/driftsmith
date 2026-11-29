@@ -26,6 +26,9 @@ inputs:
   pr-comment:
     description: "On pull_request runs, post the report as one PR comment, updated on each run. Needs `pull-requests: write`."
     default: "false"
+  redact-values:
+    description: "Hide flag values in the report (on/off, weights and override order still show). Use it when the summary or PR comment is public."
+    default: "false"
 
 outputs:
   drift:
@@ -35,13 +38,23 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - id: python
+      uses: actions/setup-python@v5
       with:
         python-version: "3.12"
+        update-environment: false  # leave the Python of the caller's later steps alone
 
-    # Installs from this action's own checkout, so it works without a PyPI release.
-    - shell: bash
-      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+    # Installs from this action's own checkout into a private venv, so it works without a PyPI
+    # release and never touches the packages of the caller's job.
+    - id: install
+      shell: bash
+      env:
+        PY: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$PY" -m venv "$RUNNER_TEMP/driftsmith-venv"
+        bin="$RUNNER_TEMP/driftsmith-venv/bin"; [ -d "$bin" ] || bin="$RUNNER_TEMP/driftsmith-venv/Scripts"
+        "$bin/python" -m pip install --quiet "$GITHUB_ACTION_PATH"
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
 
     - id: diff
       shell: bash
@@ -53,11 +66,14 @@ runs:
         DS_TARGET: ${{ inputs.target }}
         DS_PROJECT: ${{ inputs.project }}
         DS_CONFIG: ${{ inputs.config }}
+        DS_REDACT: ${{ inputs.redact-values }}
+        DS_BIN: ${{ steps.install.outputs.bin }}
       run: |
         args=(diff "$DS_SOURCE" "$DS_TARGET" --project "$DS_PROJECT" --format md)
         [ -f "$DS_CONFIG" ] && args+=(--config "$DS_CONFIG")
+        [ "$DS_REDACT" = "true" ] && args+=(--redact-values)
         set +e
-        driftsmith "${args[@]}" > "$RUNNER_TEMP/drift.md"
+        "$DS_BIN/driftsmith" "${args[@]}" > "$RUNNER_TEMP/drift.md"
         code=$?
         set -e
         cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"

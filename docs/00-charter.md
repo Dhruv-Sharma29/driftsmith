@@ -67,8 +67,28 @@ segment overrides. `plan --interactive` does exactly that.
 | S5 | Success is reported only after re-reading the target and finding zero drift | `test_write_that_did_not_take_effect_is_a_mismatch`; `evidence/live-run.txt` §3 |
 | S6 | Works on v1 and v2 environments; v2 publishes one version per planned feature | `evidence/live-run.txt` §5: 1 → 2 versions for each planned feature; `api_base_url` (unplanned) stays at 1 |
 | S7 | Rollback restores the exact pre-apply state through the same reviewed path | `evidence/live-run.txt` §4: the post-rollback diff equals the §2 state, including the dashboard edit |
-| S8 | Runs unattended in CI against self-hosted Flagsmith | `.github/workflows/ci.yml`, run `45851881770` (green) |
+| S8 | Runs unattended in CI against self-hosted Flagsmith | `.github/workflows/ci.yml` job `e2e-self-hosted`: the action, `apply`, then `demo/evidence.sh` checked by `demo/check-evidence.sh` |
 | S9 | No API key in plans, backups, audit log, errors or fixtures | `test_outputs_never_contain_the_api_key`, `test_api_error_never_contains_key`; fixtures scrubbed |
+| S10 | A cached environment document can't hide a concurrent edit or fake a result | `test_cached_document_cannot_hide_a_concurrent_edit`, `test_verify_reads_past_a_cached_document`; `evidence/live-run.txt` §6 |
+
+## Other drift tools
+
+[FlagLens](https://github.com/mrjack-star/FlagLens), another tool built on self-hosted
+Flagsmith, *watches* drift. Based on its README as of 2026-11-26 (it may have changed since):
+
+| | FlagLens | driftsmith |
+| --- | --- | --- |
+| Enabled state and value; flags in only one environment | ✓ | ✓ |
+| Multivariate weights; segment overrides and their order | — | ✓ |
+| Ignore rules for intended differences | — | ✓ |
+| Fixes drift (plan → apply → verify, backup, rollback) | — (read-only by design) | ✓ |
+| Choose what to promote, per aspect | — | ✓ `plan -i` |
+| CI check | — | ✓ GitHub Action |
+| Live dashboard with change history | ✓ refreshes every 30 s | — (CLI) |
+| Credentials | Public SDK keys only | Organisation API key |
+
+Choose FlagLens to *watch* two environments with the least access, and driftsmith to *fix*
+drift safely.
 
 ## The honest risk to the thesis
 

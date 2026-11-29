@@ -12,6 +12,8 @@ import urllib.request
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
+from . import __version__
+
 
 class ApiError(Exception):
     def __init__(self, method: str, path: str, status: int, body: str):
@@ -51,8 +53,9 @@ class Client:
         req = urllib.request.Request(
             self.base_url + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
+            # An explicit User-Agent: some firewalls block urllib's default "Python-urllib/3.x".
             headers={"Authorization": f"Api-Key {self._key}", "Content-Type": "application/json",
-                     "Accept": "application/json"},
+                     "Accept": "application/json", "User-Agent": f"driftsmith/{__version__}"},
         )
         try:
             with self._open(req, timeout=30) as r:

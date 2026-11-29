@@ -11,16 +11,20 @@ permissions:
 jobs:
   unit:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]  # requires-python is >=3.11
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: pytest -q
 
   # End to end against a real self-hosted Flagsmith started inside the runner:
-  # seed drift -> action reports it -> plan + apply -> action reports none.
+  # seed drift -> action reports it -> plan + apply -> action reports none; then the whole
+  # evidence story (stale plan, rollback, v2, cached document), checked line by line.
   e2e-self-hosted:
     runs-on: ubuntu-latest
     permissions:
@@ -84,3 +88,18 @@ jobs:
           config: demo/.driftsmith.toml
 
       - run: test "${{ steps.after.outputs.drift }}" = "false"
+
+      - name: Evidence run (stale plan, rollback, v2, cached document)
+        run: |
+          unset FLAGSMITH_API_KEY  # evidence.sh reseeds and repoints .env; an exported key would win over it
+          python -m venv .venv && .venv/bin/pip install --quiet .
+          bash demo/evidence.sh
+          { echo "## Evidence run (demo/evidence.sh)"; echo; echo '```text'
+            bash demo/check-evidence.sh || true; echo; cat docs/evidence/live-run.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          bash demo/check-evidence.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-live-run
+          path: docs/evidence/live-run.txt

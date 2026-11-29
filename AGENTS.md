@@ -11,7 +11,8 @@ Rules for any coding agent (Claude Code, Cursor, etc.) working in this repo. Rea
    not import `client`, do network calls, or read env vars.
 3. **Only `writers.py` sends non-GET requests**, and only from `apply`.
 4. **Never weaken a safety invariant** (01-architecture §5: stale-plan check, change-request
-   refusal, backup, verify, no keys in output). If one blocks you, stop and ask.
+   refusal, backup, verify, the uncached cross-check, no keys in output). If one blocks you,
+   stop and ask.
 5. **Never code against an unverified API payload.** If [docs/02-flagsmith-api.md](docs/02-flagsmith-api.md) marks it ❓,
    verify it against the local instance and update docs/02-flagsmith-api.md first.
 6. **Secrets.** The API key comes only from `FLAGSMITH_API_KEY` or `.env`. Never write it to a

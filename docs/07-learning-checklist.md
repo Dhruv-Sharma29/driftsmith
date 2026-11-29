@@ -29,6 +29,8 @@ reading the code first. Tests named here are the fastest way to check yourself.
 | Optimistic concurrency with a fingerprint | No server-side compare-and-swap exists | You can say what the hash covers (planned features only) and why |
 | Merge planned aspects onto the current target | Full-body writes would leak unplanned values | `test_v1_enabled_only_plan_keeps_targets_ignored_value` explained |
 | Verify by re-reading | A 200 isn't proof (Q1) | You can describe Q1 and how `MISMATCH` would catch it |
+| Don't decide on a cached copy | The document can be cached (Q10) | You can say which two endpoints apply cross-checks, and why a second apply within the cache window is refused (`test_cached_document_cannot_hide_a_concurrent_edit`) |
+| Confirm the real target | The prompt is a guard only if it names the real environment | `test_plan_naming_another_environment_is_refused` explained |
 | Fail closed on approvals | Never bypass a team's process | You can say which two fields trigger the refusal |
 | Secrets stay in one header | Plans and logs get shared | `test_outputs_never_contain_the_api_key` explained |
 
@@ -38,13 +40,4 @@ reading the code first. Tests named here are the fastest way to check yourself.
 | --- | --- | --- |
 | Composite GitHub Action, inputs passed via `env` | Prevents shell injection from inputs | You can say why `action.yml` never interpolates `${{ inputs.* }}` into the script |
 | Docker Compose inside a GitHub runner | The e2e job proves self-hosted support | You can walk through `.github/workflows/ci.yml` job `e2e-self-hosted` |
-| Verifying an API before coding against it | Found 7 quirks, 3 of which would have been silent bugs | You can tell the Q1 story in 30 seconds |
-
-## Interview points mapped to what was built
-
-- *"Tell me about a bug you caught before it shipped."* Q1, PATCH silently dropping weights
-  ([04](04-evaluation.md) § Findings).
-- *"How do you make a destructive tool safe?"* Plan file, fingerprint, refusal, backup, merge,
-  verify, audit ([01](01-architecture.md) §5).
-- *"How do you test code that talks to an API?"* A pure core tested on captured real
-  documents, writers tested on a fake transport, and an e2e run against a real instance in CI.
+| Verifying an API before coding against it | Found 11 quirks, 4 of which would have been silent bugs | You can tell the Q1 and Q10 stories in 30 seconds each |

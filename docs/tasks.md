@@ -27,3 +27,9 @@ Phases and exit checks are in [PLAN.md](../PLAN.md). Status: `todo` · `work` ·
 | 021 | Public repo + submit by 4 PM IST             | 4     | work   | repo public; submission pending |
 | 022 | Action: drift report as one PR comment       | 4     | done   |       |
 | 023 | Compare + promote MV weights on overrides    | 4     | done   |       |
+| 024 | Apply: check the document against uncached reads (Q10) | 4 | done |    |
+| 025 | Apply: confirm real target, preview, Ctrl-C, progress | 4 | done |     |
+| 026 | Rollback scoped to what apply wrote; same-named segments | 4 | done |  |
+| 027 | Redaction, code spans, .env, User-Agent, action venv | 4 | done |      |
+| 028 | CI: Python matrix + evidence run checked; release workflow | 4 | done |  |
+| 029 | Docs: consistency pass, quirks Q9–Q11, scale run | 4 | done |        |

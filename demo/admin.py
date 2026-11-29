@@ -1,6 +1,7 @@
 """Demo-only admin actions that driftsmith deliberately doesn't offer, used by evidence.sh.
 
   python demo/admin.py set-value ENV FEATURE VALUE   # simulate a dashboard edit (v1 env)
+  python demo/admin.py get-value ENV FEATURE         # read it back, bypassing the document cache
   python demo/admin.py enable-v2 ENV                 # switch an environment to v2 versioning
   python demo/admin.py versions ENV                  # versions per feature (v2 env)
 
@@ -29,6 +30,10 @@ def main(cmd, env_name, *rest):
             "feature_state_value": value,
             "multivariate_feature_state_values": fs["multivariate_feature_state_values"]})
         print(f"{env_name}: {fname} = {value!r}")
+    elif cmd == "get-value":
+        [fname] = rest
+        fs = api("GET", f"/api/v1/environments/{e['api_key']}/featurestates/?feature={features[fname]['id']}")["results"][0]
+        print(f"{env_name}: {fname} = {fs['feature_state_value']!r} (live)")
     elif cmd == "enable-v2":
         api("POST", f"/api/v1/environments/{e['api_key']}/enable-v2-versioning/")
         for _ in range(30):  # async (202); usually done in ~4 s

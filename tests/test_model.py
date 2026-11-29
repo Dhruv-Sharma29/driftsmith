@@ -74,3 +74,39 @@ def test_override_weight_drift_between_real_documents():
     assert [(c.kind, c.segment) for c in changes] == [("added", "vip_users"), ("changed", "beta_testers")]
     [changed] = [c for c in changes if c.kind == "changed"]
     assert changed.before.variants == () and changed.after.variants == ((23, 10.0), (24, 90.0))
+
+
+# --- live reads (apply's check on the document, 02-flagsmith-api Q10) ------------------------
+
+def _results(page):
+    return page["results"] if isinstance(page, dict) else page
+
+
+@pytest.mark.parametrize("capture", ["live_reads_v1_staging", "live_reads_v2_production"])
+def test_live_reads_build_the_same_flag_as_the_document(capture):
+    """Real captures: a v1 environment with an identity override, and a v2 environment."""
+    from driftsmith.model import flag_from_states
+    data = json.loads((FIX / "api" / f"{capture}.json").read_text())
+    snap = Snapshot.from_document(data["document"])
+    for name, reads in data["features"].items():
+        flag = snap.flags[name]
+        built = flag_from_states(flag.feature_id, name, _results(reads["featurestates"]),
+                                 _results(reads["feature_segments"]))
+        assert built == flag, name
+
+
+def test_live_reads_ignore_identity_overrides():
+    from driftsmith.model import flag_from_states
+    reads = json.loads((FIX / "api" / "live_reads_v1_staging.json").read_text())["features"]["checkout_button_text"]
+    states = _results(reads["featurestates"])
+    assert any(s["identity"] for s in states)  # the capture really has one
+    built = flag_from_states(1, "checkout_button_text", states, _results(reads["feature_segments"]))
+    assert built.value == "Pay now" and built.enabled is True
+
+
+def test_typed_values_decoded_by_type_only():
+    from driftsmith.model import _decode
+    assert _decode({"type": "unicode", "string_value": "x", "integer_value": 42}) == "x"  # Q7 leftover
+    assert _decode({"type": "int", "integer_value": 0, "string_value": None}) == 0
+    assert _decode({"type": "bool", "boolean_value": False}) is False
+    assert _decode({"type": "unicode", "string_value": None}) is None
